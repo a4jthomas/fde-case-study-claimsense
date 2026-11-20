@@ -1,0 +1,14 @@
+API up at http://127.0.0.1:52466/api/v1
+
+1. alice's agent triages CLM-2024-1800 (assigned to alice)
+   -> allowed: queue=AUTO_APPROVE, payable=$2,700
+
+2. bob's agent asks for the same claim
+   -> denied: 403 forbidden: /claims/CLM-2024-1800
+
+3. lead lists claims -> sees 20; alice sees 6, bob sees 3
+
+4. audit log (identity, path, status, decision)
+   alice  /api/v1/claims/CLM-2024-1800                 200 allow
+   alice  /api/v1/claims/CLM-2024-1800/documents       200 allow
+   bob    /api/v1/claims/CLM-2024-1800                 403 deny

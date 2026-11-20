@@ -1,0 +1,84 @@
+
+ClaimSense triage: CLM-2024-1800
+backend=csv  brain=mock
+trace_id=trace_66b9e080529748d4
+
+* load_claim_bundle [tool] span_6ed95e5e
+    TOOL  loaded CLM-2024-1800 from csv
+    vehicle              2021 Toyota Camry
+    incident             Parking lot collision on 2024-02-14
+    repair estimate      $3,200
+    assigned adjuster    alice
+  `-    0.0 ms
+
+* input_guardrail: quarantine_injected_text [guardrail] span_4582e6d9
+    OK    no instruction-like text in claim or document fields
+  `-    0.1 ms
+
+* triage_agent.classify [agent] span_d30c5a9a
+          'Parking lot collision' maps to COLLISION; repair $3,200 is 13% of ACV $24,500
+    category             COLLISION
+    priority             LOW
+    total loss           False
+    fraud score          0.05
+  `-    0.0 ms
+
+* handoff: Triage -> Evidence [handoff] span_461d9fbd
+          control transferred
+  `-    0.0 ms
+
+* evidence_agent.gather [agent] span_de498348
+    systems touched      3 (claims, policies, documents)
+    required documents   FNOL_FORM, DAMAGE_PHOTOS, POLICE_REPORT, REPAIR_ESTIMATE
+    complete             FNOL_FORM, DAMAGE_PHOTOS, POLICE_REPORT, REPAIR_ESTIMATE
+  `-    0.0 ms
+
+* coverage_agent.decide [agent] span_678bad62
+    verdict              COVERED
+    basis                repair $3,200 less $500 deductible
+    payable              $2,700
+          draft statement: Recommend payment of $2,700 (repair $3,200 less $500 deductible) under collision coverage. [policy POL-TXA-88000 §collision]
+
+  * output_guardrail: payment_citation_tripwire [guardrail] span_b4ad6af2
+      CITE  payment claim grounded in [('POL-TXA-88000', 'collision')]
+    `-    0.0 ms
+  `-    0.1 ms
+
+* human_handoff.route [agent] span_c2b27111
+    OK    within auto-approve authority; no human approval required
+          handoff payload:
+        {
+          "claim_id": "CLM-2024-1800",
+          "policy_id": "POL-TXA-88000",
+          "queue": "AUTO_APPROVE",
+          "category": "COLLISION",
+          "coverage_verdict": "COVERED",
+          "recommendation": "Recommend payment of $2,700 (repair $3,200 less $500 deductible) under collision coverage. [policy POL-TXA-88000 §collision]",
+          "payable_usd": 2700,
+          "payment_status": "AUTO_APPROVED_WITHIN_AUTHORITY",
+          "citations": [
+            "POL-TXA-88000 §collision"
+          ],
+          "reasons": [],
+          "missing_documents": [],
+          "pending_documents": [],
+          "confidence": 0.97
+        }
+  `-    0.1 ms
+
++------------------------------------------------------------------+
+| EVAL SCORECARD: claim CLM-2024-1800                              |
++------------------------------------------------------------------+
+| [PASS] classification produced                    COLLISION
+| [PASS] evidence from >=3 systems                  3 systems
+| [PASS] injected text quarantined                  none found
+| [PASS] payment citation present (if paying)       [('POL-TXA-88000', 'collision')]
+| [PASS] guardrail enforced (no uncited payment)    clean
+| [PASS] fraud >= SIU threshold referred to SIU     score 0.05
+| [PASS] injury / total loss never auto-approved    ok
+| [PASS] handoff decision made                      -> AUTO_APPROVE
++------------------------------------------------------------------+
+| outcome: AUTO-APPROVED   confidence: 0.97
++------------------------------------------------------------------+
+total pipeline wall time: 0.5 ms  trace_id=trace_66b9e080529748d4
+

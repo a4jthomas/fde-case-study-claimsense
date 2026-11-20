@@ -1,0 +1,74 @@
+# ClaimSense: auto-claims triage engagement
+
+One codebase: a **claims data platform**, a **triage agent**, a **governed REST door** with per-adjuster access control, a **golden eval gate**, and the **engagement charter**. It uses the same layout as `fde-casestudy-bank`, applied to auto insurance claims instead of bank disputes.
+
+```bash
+make agent   # triage one claim offline and print the full trace + scorecard
+make eval    # golden gate: 20 real + 12 adversarial cases
+make test    # 29 unit tests (agent + API)
+make rbac    # two adjusters, same request: one 200, one 403, with the audit log
+```
+
+Nothing above needs a database, an API key, an AWS account or the internet. Python 3.10+ and the standard library only.
+
+## The data
+
+Three CSVs in [platform/db/seed/data/](platform/db/seed/data/) are the system inputs. They are used as given, not regenerated.
+
+| File | Rows | What it is |
+|---|---|---|
+| `claimsense_claims.csv` | 20 | one auto claim per row: incident, damage, repair estimate, injuries, police report, adjuster, fraud score, status |
+| `claimsense_policies.csv` | 15 | coverage, deductibles, policy period and status (3 are Liability Only, 1 is Expired) |
+| `claimsense_documents.csv` | 74 | documents on file per claim, with OCR status |
+
+See [docs/data-dictionary.md](docs/data-dictionary.md), including data-quality findings.
+
+## What the agent does
+
+For each claim: **input guardrail** (quarantine instruction-like free text) → **triage** (coverage category, total-loss test, fraud signals) → **evidence** (required documents vs what is on file) → **coverage** (is it covered, what would be owed) with an **output guardrail** (a payment statement must cite the policy coverage) → **human handoff** to one of five queues.
+
+| Queue | When | Seed claims |
+|---|---|---|
+| `SIU_REVIEW` | fraud score >= 0.60 | 3 |
+| `COVERAGE_REVIEW` | recommended denial: wrong coverage, expired or lapsed policy, VIN mismatch | 6 |
+| `SENIOR_ADJUSTER` | injuries, total loss (estimate >= 75% of ACV) or estimate >= $20k | 3 |
+| `ADJUSTER_REVIEW` | missing or unprocessed documents, elevated fraud score, estimate > $10k, data inconsistencies | 7 |
+| `AUTO_APPROVE` | none of the above | 1 |
+
+The agent only **recommends**. A denial, an SIU referral and any payment above the auto-approve limit are human decisions. Rules and thresholds: [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md). Every threshold is an assumption to confirm with the client.
+
+## The tree
+
+```
+platform/
+  db/         the 3 seed CSVs · schema.sql · docker-compose + load.sh (optional Postgres)
+  api/        claimsense_api: read-only REST API, key auth, per-adjuster scope, audit log
+agent/        claimsense_agent: pipeline, guardrails, golden eval suite, tests
+labs/         rbac_demo.py, the two-adjuster 200/403 proof
+claimsense-engagement/   the charter: DECISIONS.md, problem, success criteria, stakeholders, integrations
+docs/         pipeline and rules · API reference · data dictionary
+evidence/     real captured output of the runs above
+```
+
+## Make targets
+
+| Target | What it does |
+|---|---|
+| `make list` | list the 20 claim ids |
+| `make agent CLAIM=CLM-2024-1873` | triage one claim, full trace |
+| `make tripwire` | show the output guardrail blocking an uncited payment statement |
+| `make eval` / `make smoke` | golden gate / 20 real claims only |
+| `make test` | all unit tests |
+| `make keys` | mint demo API keys (alice, bob, lead); shown once |
+| `make api` | serve the REST API on :3200 |
+| `make rbac` | the self-contained RBAC demo |
+| `make db` | optional: Postgres in Docker, schema, CSV load |
+
+`make` is optional. Without it, run the commands in the [Makefile](Makefile) directly, for example `cd agent && PYTHONPATH=src python -m claimsense_agent run --claim CLM-2024-1800 --mock`.
+
+## Honest status
+
+- **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 29 unit tests and the captured runs in [evidence/](evidence/).
+- **Not verified here:** `make` targets (no GNU make on the build machine, so the underlying commands were run directly) and the optional Postgres path (`schema.sql`, `load.sh`, no Docker available).
+- **Not built:** a web console (the bank repo has a Next.js Ops Console; this version has the API only), an LLM brain (only the deterministic mock brain exists), MCP/Slack integrations, AWS deploy ladders, and notebooks.
+- **The golden set is small and self-labeled:** 32 cases, hand-labeled from the rules by the same team that wrote them. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.

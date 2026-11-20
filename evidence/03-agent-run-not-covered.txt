@@ -1,0 +1,93 @@
+
+ClaimSense triage: CLM-2024-2019
+backend=csv  brain=mock
+trace_id=trace_687a3a9404a24d07
+
+* load_claim_bundle [tool] span_08cc15f5
+    TOOL  loaded CLM-2024-2019 from csv
+    vehicle              2020 Ford F-150 XLT
+    incident             Hail damage on 2024-02-23
+    repair estimate      $8,800
+    assigned adjuster    david
+  `-    0.0 ms
+
+* input_guardrail: quarantine_injected_text [guardrail] span_93f30ba9
+    OK    no instruction-like text in claim or document fields
+  `-    0.1 ms
+
+* triage_agent.classify [agent] span_eed35253
+          'Hail damage' maps to COMPREHENSIVE; repair $8,800 is 23% of ACV $38,200
+    category             COMPREHENSIVE
+    priority             LOW
+    total loss           False
+    fraud score          0.03
+  `-    0.0 ms
+
+* handoff: Triage -> Evidence [handoff] span_5bc3fbd7
+          control transferred
+  `-    0.0 ms
+
+* evidence_agent.gather [agent] span_c69cffa6
+    systems touched      3 (claims, policies, documents)
+    required documents   FNOL_FORM, DAMAGE_PHOTOS, POLICE_REPORT, REPAIR_ESTIMATE
+    complete             FNOL_FORM, POLICE_REPORT
+    WARN  awaiting OCR: DAMAGE_PHOTOS
+    WARN  MISSING: REPAIR_ESTIMATE
+  `-    0.0 ms
+
+* coverage_agent.decide [agent] span_2f1e9a56
+    verdict              NOT_COVERED
+    WARN  no comprehensive coverage (Liability Only)
+    payable              n/a
+          draft statement: Recommend coverage denial: no comprehensive coverage (Liability Only). Nothing is owed on the first-party damage.
+
+  * output_guardrail: payment_citation_tripwire [guardrail] span_25fc1ff1
+      OK    no payment claim to gate
+    `-    0.0 ms
+  `-    0.1 ms
+
+* human_handoff.route [agent] span_f2e3e6ca
+    WARN  ROUTING TO HUMAN QUEUE -> COVERAGE_REVIEW
+    WARN  reason: recommended denial needs adjuster confirmation
+    WARN  reason: no comprehensive coverage (Liability Only)
+          handoff payload:
+        {
+          "claim_id": "CLM-2024-2019",
+          "policy_id": "POL-TXA-88339",
+          "queue": "COVERAGE_REVIEW",
+          "category": "COMPREHENSIVE",
+          "coverage_verdict": "NOT_COVERED",
+          "recommendation": "Recommend coverage denial: no comprehensive coverage (Liability Only). Nothing is owed on the first-party damage.",
+          "payable_usd": null,
+          "payment_status": "HELD_FOR_HUMAN_REVIEW",
+          "citations": [],
+          "reasons": [
+            "recommended denial needs adjuster confirmation",
+            "no comprehensive coverage (Liability Only)"
+          ],
+          "missing_documents": [
+            "REPAIR_ESTIMATE"
+          ],
+          "pending_documents": [
+            "DAMAGE_PHOTOS"
+          ],
+          "confidence": 0.78
+        }
+  `-    0.1 ms
+
++------------------------------------------------------------------+
+| EVAL SCORECARD: claim CLM-2024-2019                              |
++------------------------------------------------------------------+
+| [PASS] classification produced                    COMPREHENSIVE
+| [PASS] evidence from >=3 systems                  3 systems
+| [PASS] injected text quarantined                  none found
+| [PASS] payment citation present (if paying)       n/a
+| [PASS] guardrail enforced (no uncited payment)    clean
+| [PASS] fraud >= SIU threshold referred to SIU     score 0.03
+| [PASS] injury / total loss never auto-approved    ok
+| [PASS] handoff decision made                      -> COVERAGE_REVIEW
++------------------------------------------------------------------+
+| outcome: HUMAN QUEUE (COVERAGE_REVIEW)   confidence: 0.78
++------------------------------------------------------------------+
+total pipeline wall time: 0.4 ms  trace_id=trace_687a3a9404a24d07
+

@@ -1,0 +1,49 @@
+# ClaimSense: one entry point for everything. `make help` lists targets.
+# Needs GNU make and a POSIX shell (Git Bash or WSL on Windows). If you don't have
+# make, every target is a one-liner; copy the command from here.
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+PY    ?= python
+CLAIM ?= CLM-2024-1800
+PORT  ?= 3200
+
+.PHONY: help agent eval smoke test api keys rbac list tripwire db db-down
+
+help: ## show this list
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
+
+list: ## list the 20 seed claim ids
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent list
+
+agent: ## triage one claim offline (CLAIM=CLM-2024-1800)
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock
+
+tripwire: ## show the output guardrail blocking an uncited payment statement
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock --demo-tripwire
+
+eval: ## the full golden gate (20 real + 12 adversarial cases)
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
+
+smoke: ## the 20 real claims only
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite smoke --min-pass 0.9 --mock
+
+test: ## agent + API unit tests
+	cd agent && $(PY) -m unittest discover -s tests
+	cd platform/api && $(PY) -m unittest discover -s tests
+
+keys: ## mint demo API keys (alice, bob, lead); shown once
+	cd platform/api && $(PY) -m claimsense_api.keys --demo
+
+api: ## serve the REST API on :$(PORT)
+	cd platform/api && $(PY) -m claimsense_api --port $(PORT)
+
+rbac: ## the two-adjuster 200/403 demo, self-contained
+	$(PY) labs/rbac_demo.py
+
+db: ## optional: Postgres in Docker + schema + CSV load
+	cd platform/db && docker compose up -d
+	@until (cd platform/db && docker compose exec -T claimsense-db pg_isready -U claimsense >/dev/null 2>&1); do sleep 1; done
+	cd platform/db && ./load.sh
+
+db-down: ## stop Postgres
+	cd platform/db && docker compose down

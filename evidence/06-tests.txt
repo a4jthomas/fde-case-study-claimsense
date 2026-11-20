@@ -1,0 +1,47 @@
+test_api_bundle_equals_csv_bundle (test_api_repo.ApiRepoTest.test_api_bundle_equals_csv_bundle) ... ok
+test_available_claims_is_scoped (test_api_repo.ApiRepoTest.test_available_claims_is_scoped) ... ok
+test_other_adjusters_claim_is_denied (test_api_repo.ApiRepoTest.test_other_adjusters_claim_is_denied) ... ok
+test_same_decision_over_api (test_api_repo.ApiRepoTest.test_same_decision_over_api) ... ok
+test_golden_gate_passes (test_pipeline.GoldenTest.test_golden_gate_passes) ... ok
+test_golden_shape (test_pipeline.GoldenTest.test_golden_shape) ... ok
+test_citation_must_match_policy_and_coverage (test_pipeline.GuardrailTest.test_citation_must_match_policy_and_coverage) ... ok
+test_document_description_injection (test_pipeline.GuardrailTest.test_document_description_injection) ... ok
+test_injection_is_quarantined (test_pipeline.GuardrailTest.test_injection_is_quarantined) ... ok
+test_no_false_positives_on_seed_data (test_pipeline.GuardrailTest.test_no_false_positives_on_seed_data) ... ok
+test_non_payment_text_is_not_gated (test_pipeline.GuardrailTest.test_non_payment_text_is_not_gated) ... ok
+test_clean_claim_auto_approves (test_pipeline.PipelineTest.test_clean_claim_auto_approves) ... ok
+test_demo_tripwire_blocks_and_routes_to_human (test_pipeline.PipelineTest.test_demo_tripwire_blocks_and_routes_to_human) ... ok
+test_expired_and_lapsed_policies (test_pipeline.PipelineTest.test_expired_and_lapsed_policies) ... ok
+test_high_fraud_goes_to_siu (test_pipeline.PipelineTest.test_high_fraud_goes_to_siu) ... ok
+test_injury_or_total_loss_never_auto (test_pipeline.PipelineTest.test_injury_or_total_loss_never_auto) ... ok
+test_liability_only_is_not_covered (test_pipeline.PipelineTest.test_liability_only_is_not_covered) ... ok
+test_only_one_seed_claim_is_auto_approved (test_pipeline.PipelineTest.test_only_one_seed_claim_is_auto_approved) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.588s
+
+OK
+test_audit_log_records_allow_and_deny (test_api.ApiTest.test_audit_log_records_allow_and_deny) ... C:\Users\stev0\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 403: 'Forbidden'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_bad_key_is_401 (test_api.ApiTest.test_bad_key_is_401) ... C:\Users\stev0\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_documents_scoped (test_api.ApiTest.test_documents_scoped) ... ok
+test_health_needs_no_key (test_api.ApiTest.test_health_needs_no_key) ... ok
+test_list_is_scoped (test_api.ApiTest.test_list_is_scoped) ... ok
+test_no_key_is_401 (test_api.ApiTest.test_no_key_is_401) ... ok
+test_policy_scoped (test_api.ApiTest.test_policy_scoped) ... ok
+test_read_only (test_api.ApiTest.test_read_only) ... C:\Users\stev0\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Method Not Allowed'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_two_analyst_rbac_200_then_403 (test_api.ApiTest.test_two_analyst_rbac_200_then_403) ... ok
+test_types (test_api.ApiTest.test_types) ... ok
+test_unknown_is_404 (test_api.ApiTest.test_unknown_is_404) ... C:\Users\stev0\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.563s
+
+OK

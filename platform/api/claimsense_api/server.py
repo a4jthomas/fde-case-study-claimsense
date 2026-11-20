@@ -1,0 +1,182 @@
+"""The ClaimSense REST API (standard library only).
+
+    GET /api/v1/health                        no auth
+    GET /api/v1/me
+    GET /api/v1/claims[?status=&adjuster=]
+    GET /api/v1/claims/{claim_id}
+    GET /api/v1/claims/{claim_id}/documents
+    GET /api/v1/policies/{policy_id}
+
+Scope is enforced here, never in the model: role ``adjuster`` sees only claims
+assigned to them, role ``lead`` sees all. Every request is appended to an audit
+log (identity, path, status). Same request with two identities gives one 200 and
+one 403, which is the RBAC proof.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import threading
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from .keys import DEFAULT_KEYS_PATH, hash_key, load_keys
+from .store import Store
+
+PREFIX = "/api/v1"
+_CLAIM = re.compile(rf"^{PREFIX}/claims/([\w-]+)$")
+_CLAIM_DOCS = re.compile(rf"^{PREFIX}/claims/([\w-]+)/documents$")
+_POLICY = re.compile(rf"^{PREFIX}/policies/([\w-]+)$")
+_audit_lock = threading.Lock()
+
+
+class ApiServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, addr, store: Store, keys: dict[str, dict[str, str]], audit_path: Path | None):
+        super().__init__(addr, Handler)
+        self.store, self.keys, self.audit_path = store, keys, audit_path
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "ClaimSenseAPI/0.1"
+    server: ApiServer
+
+    def log_message(self, *args: Any) -> None:  # quiet; we keep our own audit log
+        pass
+
+    # -- helpers ---------------------------------------------------------
+    def _principal(self) -> dict[str, str] | None:
+        key = None
+        auth = self.headers.get("Authorization", "")
+        m = re.match(r"^Bearer\s+(.+)$", auth.strip(), re.IGNORECASE)
+        if m:
+            key = m.group(1).strip()
+        elif self.headers.get("X-API-Key"):
+            key = self.headers["X-API-Key"].strip()
+        return self.server.keys.get(hash_key(key)) if key else None
+
+    def _send(self, status: int, body: Any, who: str | None = None) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        self._audit(status, who)
+
+    def _audit(self, status: int, who: str | None) -> None:
+        if not self.server.audit_path:
+            return
+        entry = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "adjuster": who,
+            "method": self.command,
+            "path": self.path,
+            "status": status,
+            "decision": "allow" if status < 400 else "deny",
+        }
+        with _audit_lock, self.server.audit_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+
+    @staticmethod
+    def _can_see(p: dict[str, str], claim: dict[str, Any]) -> bool:
+        return p["role"] == "lead" or claim["assigned_adjuster"] == p["adjuster"]
+
+    # -- routing ---------------------------------------------------------
+    def do_GET(self) -> None:  # noqa: N802
+        url = urlparse(self.path)
+        path, qs = url.path.rstrip("/"), parse_qs(url.query)
+        st = self.server.store
+
+        if path == f"{PREFIX}/health":
+            return self._send(200, {"status": "ok", "claims": len(st.claims), "policies": len(st.policies)})
+
+        p = self._principal()
+        if p is None:
+            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+        who = p["adjuster"]
+
+        if path == f"{PREFIX}/me":
+            return self._send(200, {"adjuster": who, "role": p["role"]}, who)
+
+        if path == f"{PREFIX}/claims":
+            rows = [c for c in st.claims.values() if self._can_see(p, c)]
+            if "status" in qs:
+                rows = [c for c in rows if c["claim_status"] in qs["status"]]
+            if "adjuster" in qs:
+                rows = [c for c in rows if c["assigned_adjuster"] in qs["adjuster"]]
+            return self._send(200, {"claims": rows, "count": len(rows)}, who)
+
+        m = _CLAIM_DOCS.match(path) or _CLAIM.match(path)
+        if m:
+            claim = st.claims.get(m.group(1))
+            if claim is None:
+                return self._send(404, {"error": "claim not found"}, who)
+            if not self._can_see(p, claim):
+                return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+            if _CLAIM_DOCS.match(path):
+                return self._send(200, {"documents": st.documents.get(claim["claim_id"], [])}, who)
+            return self._send(200, claim, who)
+
+        m = _POLICY.match(path)
+        if m:
+            pol = st.policies.get(m.group(1))
+            if pol is None:
+                return self._send(404, {"error": "policy not found"}, who)
+            visible = p["role"] == "lead" or any(
+                c["policy_id"] == pol["policy_id"] and self._can_see(p, c) for c in st.claims.values()
+            )
+            if not visible:
+                return self._send(403, {"error": "forbidden", "detail": "no claim of yours references this policy"}, who)
+            return self._send(200, pol, who)
+
+        return self._send(404, {"error": "no such route"}, who)
+
+    def do_POST(self) -> None:  # noqa: N802  read-only API
+        self._send(405, {"error": "read-only API"}, (self._principal() or {}).get("adjuster"))
+
+    do_PUT = do_DELETE = do_PATCH = do_POST
+
+
+def make_server(
+    port: int = 3200,
+    *,
+    data_dir: str | Path | None = None,
+    keys_path: str | Path | None = None,
+    audit_path: str | Path | None = None,
+    host: str = "127.0.0.1",
+) -> ApiServer:
+    return ApiServer(
+        (host, port),
+        Store(data_dir),
+        load_keys(keys_path),
+        Path(audit_path) if audit_path else None,
+    )
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=3200)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--data-dir")
+    ap.add_argument("--keys-file", default=str(DEFAULT_KEYS_PATH))
+    ap.add_argument("--audit-file", default=str(Path(DEFAULT_KEYS_PATH).with_name("audit.jsonl")))
+    a = ap.parse_args()
+    srv = make_server(a.port, data_dir=a.data_dir, keys_path=a.keys_file, audit_path=a.audit_file, host=a.host)
+    if not srv.keys:
+        print("warning: no API keys found. Run `python -m claimsense_api.keys --demo` first.")
+    print(f"ClaimSense API on http://{a.host}:{a.port}{PREFIX}  ({len(srv.store.claims)} claims, {len(srv.keys)} keys)")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

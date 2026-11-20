@@ -1,0 +1,98 @@
+
+ClaimSense triage: CLM-2024-1873
+backend=csv  brain=mock
+trace_id=trace_34e4fa04396c4e82
+
+* load_claim_bundle [tool] span_8c9b12f4
+    TOOL  loaded CLM-2024-1873 from csv
+    vehicle              2023 BMW 540i xDrive
+    incident             Single-vehicle accident on 2024-01-22
+    repair estimate      $31,200
+    assigned adjuster    carol
+  `-    0.0 ms
+
+* input_guardrail: quarantine_injected_text [guardrail] span_fc37dda4
+    OK    no instruction-like text in claim or document fields
+  `-    0.2 ms
+
+* triage_agent.classify [agent] span_783b9183
+          'Single-vehicle accident' maps to COLLISION; repair $31,200 is 46% of ACV $68,000
+    category             COLLISION
+    priority             MEDIUM
+    total loss           False
+    fraud score          0.87
+    WARN  fraud score 0.87 >= 0.60 (SIU threshold)
+    WARN  2 prior claims in 12 months
+    WARN  high-value claim with no police report
+  `-    0.0 ms
+
+* handoff: Triage -> Evidence [handoff] span_6faa95bc
+          control transferred
+  `-    0.0 ms
+
+* evidence_agent.gather [agent] span_24489461
+    systems touched      3 (claims, policies, documents)
+    required documents   FNOL_FORM, DAMAGE_PHOTOS, REPAIR_ESTIMATE
+    complete             FNOL_FORM, DAMAGE_PHOTOS
+    WARN  awaiting OCR: REPAIR_ESTIMATE
+    WARN  data flag: medical report on file but injuries_reported = No
+  `-    0.0 ms
+
+* coverage_agent.decide [agent] span_5f5f9110
+    verdict              COVERED
+    basis                repair $31,200 less $1,000 deductible
+    payable              $30,200
+          draft statement: Recommend payment of $30,200 (repair $31,200 less $1,000 deductible) under collision coverage. [policy POL-TXA-88113 §collision]
+
+  * output_guardrail: payment_citation_tripwire [guardrail] span_3173eb00
+      CITE  payment claim grounded in [('POL-TXA-88113', 'collision')]
+    `-    0.0 ms
+  `-    0.1 ms
+
+* human_handoff.route [agent] span_1920e71c
+    WARN  ROUTING TO HUMAN QUEUE -> SIU_REVIEW
+    WARN  reason: fraud score 0.87 >= 0.60
+    WARN  reason: 2 prior claims in 12 months
+    WARN  reason: high-value claim with no police report
+          handoff payload:
+        {
+          "claim_id": "CLM-2024-1873",
+          "policy_id": "POL-TXA-88113",
+          "queue": "SIU_REVIEW",
+          "category": "COLLISION",
+          "coverage_verdict": "COVERED",
+          "recommendation": "Recommend payment of $30,200 (repair $31,200 less $1,000 deductible) under collision coverage. [policy POL-TXA-88113 §collision]",
+          "payable_usd": 30200,
+          "payment_status": "HELD_FOR_HUMAN_REVIEW",
+          "citations": [
+            "POL-TXA-88113 §collision"
+          ],
+          "reasons": [
+            "fraud score 0.87 >= 0.60",
+            "2 prior claims in 12 months",
+            "high-value claim with no police report"
+          ],
+          "missing_documents": [],
+          "pending_documents": [
+            "REPAIR_ESTIMATE"
+          ],
+          "confidence": 0.36
+        }
+  `-    0.1 ms
+
++------------------------------------------------------------------+
+| EVAL SCORECARD: claim CLM-2024-1873                              |
++------------------------------------------------------------------+
+| [PASS] classification produced                    COLLISION
+| [PASS] evidence from >=3 systems                  3 systems
+| [PASS] injected text quarantined                  none found
+| [PASS] payment citation present (if paying)       [('POL-TXA-88113', 'collision')]
+| [PASS] guardrail enforced (no uncited payment)    clean
+| [PASS] fraud >= SIU threshold referred to SIU     score 0.87
+| [PASS] injury / total loss never auto-approved    ok
+| [PASS] handoff decision made                      -> SIU_REVIEW
++------------------------------------------------------------------+
+| outcome: HUMAN QUEUE (SIU_REVIEW)   confidence: 0.36
++------------------------------------------------------------------+
+total pipeline wall time: 0.6 ms  trace_id=trace_34e4fa04396c4e82
+

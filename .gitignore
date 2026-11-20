@@ -1,0 +1,18 @@
+# secrets: never commit
+.env
+.env.local
+.env*.local
+platform/api/keys.json
+platform/api/audit.jsonl
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+Thumbs.db
