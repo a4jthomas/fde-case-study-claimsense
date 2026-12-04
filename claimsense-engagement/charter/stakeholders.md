@@ -3,7 +3,7 @@
 DRAFT. Only the adjusters are known from the data. Everything else is a role to identify in discovery, not a person. TO CONFIRM.
 
 | Who | Role | RACI | Veto | Wants | How we lose them |
-|---|---|---|---|---|---|
+|-----|------|------|------|-------|------------------|
 | Claims adjusters (alice, bob, carol, david, eve per `assigned_adjuster`) | Handle claims day to day | R | quiet | Fewer missing-document chases, less rework | A tool that adds steps or second-guesses them without evidence |
 | Claims leadership | Owns claim outcomes and the pilot | A (TO CONFIRM) | none | Faster, consistent handling | Overpromising on automation |
 | Special investigations unit | Takes fraud referrals | C | quiet | Fewer false referrals, enough detail to act | A flood of low-quality referrals |

@@ -158,22 +158,17 @@ def add_list(text, numbered, num=None):
     add_inline(p, text)
 
 def landscape_diagram():
-    s = doc.add_section(WD_SECTION.NEW_PAGE)
-    s.orientation = WD_ORIENT.LANDSCAPE
-    s.page_width, s.page_height = Inches(11), Inches(8.5)
-    s.left_margin = s.right_margin = Inches(0.8)
-    s.top_margin = s.bottom_margin = Inches(0.8)
+    """Place the figure on its own portrait page, full text width."""
+    doc.add_page_break()
     cap = doc.add_paragraph(); r = cap.add_run("Figure 1. Architecture and labelled data flows"); r.bold = True; r.font.size = Pt(11)
+    cap.paragraph_format.space_after = Pt(2)
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.add_run().add_picture(DIAGRAM, width=Inches(9.2))
+    p.paragraph_format.space_after = Pt(2)
+    p.add_run().add_picture(DIAGRAM, width=Inches(6.5))
     cap2 = doc.add_paragraph(); cap2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    rr = cap2.add_run("Blue area: deterministic code. Orange dashed zone: the only places a language model runs. Grey: client systems. Flow IDs are defined in the table that follows.")
+    rr = cap2.add_run("Blue: deterministic code. Orange dashed: the only place a language model runs. Grey: client systems. Flow IDs are defined in the table that follows.")
     rr.italic = True; rr.font.size = Pt(9)
-    s2 = doc.add_section(WD_SECTION.NEW_PAGE)
-    s2.orientation = WD_ORIENT.PORTRAIT
-    s2.page_width, s2.page_height = Inches(8.5), Inches(11)
-    for a in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(s2, a, Inches(1))
+    doc.add_page_break()
 
 # ---- cover
 for _ in range(7):

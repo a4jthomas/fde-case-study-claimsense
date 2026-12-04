@@ -64,7 +64,7 @@ flowchart LR
 | D2 | Gateway to claims | Scoped claim read | 403 if not the assigned adjuster |
 | D3 | Gateway to policy admin | Policy read, only if one of the caller's claims references it | Holder names fetched only if the source cannot omit them; never passed on |
 | D4 | Gateway to document mgmt | Document metadata, OCR status, later OCR text | OCR text is untrusted free text |
-| D5 to D7 | Systems to bundle | Claim, policy, document rows | Typed per `04-integration-contracts.md` |
+| D5 to D7 | Rows returned by the three systems (shown on the same two-way arrows as D2 to D4), then passed by the gateway to the bundle | Claim, policy, document rows | Typed per `04-integration-contracts.md` |
 | D8 | Bundle to input guardrail | `{claim, policy or null, documents[]}` | Policy may be missing; agent must cope |
 | D8b | Guardrail to triage | Structured fields only (numbers, enums, dates) | **Rules never read free text** |
 | D8c | Triage to evidence | Category, total-loss flag, fraud signals | Code to code |
