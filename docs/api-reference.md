@@ -1,6 +1,6 @@
 # API reference
 
-Read-only REST API, standard library only. Base URL `http://localhost:3200/api/v1` (`make api`).
+REST API, standard library only. Read-only except for one idempotent write (the triage result). Base URL `http://localhost:3200/api/v1` (`make api`).
 
 ## Auth
 
@@ -22,11 +22,29 @@ Scope is enforced in the API, not by the model.
 | `GET /health` | none | `{status, claims, policies}` |
 | `GET /me` | yes | `{adjuster, role}` |
 | `GET /claims[?status=&adjuster=]` | yes | `{claims[], count}`, scoped to the caller |
-| `GET /claims/{claim_id}` | yes | one claim |
+| `GET /claims/{claim_id}` | yes | one claim, including its `version` |
 | `GET /claims/{claim_id}/documents` | yes | `{documents[]}` |
 | `GET /policies/{policy_id}` | yes | one policy, if a claim of yours references it |
+| `GET /claims/{claim_id}/triage-result` | yes | the latest recorded result, or 404 |
+| `PUT /claims/{claim_id}/triage-result` | yes | records a result; see below |
 
-Any non-GET method returns 405.
+Any other method or path returns 405.
+
+## The write: `PUT /claims/{claim_id}/triage-result`
+
+Records the agent's recommendation. It never releases a payment. Full contract: [04-integration-contracts.md](../claimsense-engagement/milestone/04-integration-contracts.md).
+
+Headers: `Idempotency-Key: <string>` and `If-Match: <claim.version>`. Body: the fields of `TriageResultInput` (all required, no extras). Response: `{claim_id, result_id, recorded_at, replayed, claim_version}`.
+
+- Same key and same body: the original response again with `replayed: true`, nothing written. Checked before the version.
+- Same key, different body: `409 IDEMPOTENCY_KEY_REUSED`.
+- `If-Match` older than the claim: `409 STALE_VERSION`. A human decision already on the claim: `409 HUMAN_DECISION_PRESENT`.
+- An auto-approved result without a citation to the claim's own policy: `422 INVALID_BODY`.
+- Scope applies as for reads: another adjuster's claim is `403`.
+
+State (claim versions, results, idempotency keys, human decisions) is appended to `platform/api/state.jsonl` and replayed on start, so a restart keeps replays working. Keys expire after 24 hours.
+
+Run it with `claimsense-agent run --claim CLM-2024-1800 --api --write`; run it twice to see `recorded` then `replayed`.
 
 ## Status codes
 
@@ -36,7 +54,12 @@ Any non-GET method returns 405.
 | 401 | missing or unknown key |
 | 403 | the claim or policy exists but is not yours |
 | 404 | does not exist |
-| 405 | write attempted |
+| 405 | method not supported on that path |
+| 409 | `STALE_VERSION`, `HUMAN_DECISION_PRESENT`, `IDEMPOTENCY_KEY_REUSED` |
+| 422 | invalid headers or body (`IDEMPOTENCY_KEY_REQUIRED`, `IF_MATCH_REQUIRED`, `INVALID_JSON`, `INVALID_BODY`) |
+| 503 | `STORE_UNAVAILABLE`, retryable |
+
+Errors are `{status, code, message, retryable}`.
 
 A 403 versus 404 does reveal that a claim id exists. For a real deployment decide whether that is acceptable or whether to return 404 for both.
 

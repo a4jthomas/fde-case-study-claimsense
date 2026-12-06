@@ -7,7 +7,7 @@ import sys
 from .brain import BrainError, make_brain
 from .data import make_repo
 from .golden import run_suite
-from .pipeline import run_pipeline
+from .pipeline import WRITE_OK, run_pipeline
 from .trace import Tracer
 
 
@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--mock", action="store_true", help="alias for --brain mock")
     run.add_argument("--api", action="store_true", help="read through the REST API (CLAIMSENSE_BASE_URL / CLAIMSENSE_API_KEY)")
     run.add_argument("--demo-tripwire", action="store_true", help="simulate an uncited payment statement")
+    run.add_argument("--write", action="store_true", help="record the recommendation on the claim, idempotently (needs --api)")
 
     ls = sub.add_parser("list", help="list claim ids")
     ls.add_argument("--api", action="store_true")
@@ -35,6 +36,8 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--mock", action="store_true", help="alias for --brain mock")
 
     a = p.parse_args(argv)
+    if a.cmd == "run" and a.write and not a.api:
+        p.error("--write records the result through the REST API, so it needs --api")
 
     if a.cmd == "list":
         for cid in make_repo(a.api).available_claims():
@@ -52,13 +55,22 @@ def main(argv: list[str] | None = None) -> int:
         tracer = Tracer()
         tracer.banner(f"ClaimSense triage: {a.claim}", f"backend={repo.backend}  brain={brain.name}")
         try:
-            run_pipeline(repo, a.claim, tracer=tracer, demo_tripwire=a.demo_tripwire, brain=brain)
+            sc = run_pipeline(repo, a.claim, tracer=tracer, demo_tripwire=a.demo_tripwire, brain=brain, write_back=a.write)
+            if a.write and sc.write_status == "stale_version":
+                # The claim moved between read and write. Re-read, re-run, write once more.
+                print("\nThe claim changed after it was read. Re-running once on the fresh claim.")
+                tracer = Tracer()
+                tracer.banner(f"ClaimSense triage (re-run): {a.claim}", f"backend={repo.backend}  brain={brain.name}")
+                sc = run_pipeline(repo, a.claim, tracer=tracer, demo_tripwire=a.demo_tripwire, brain=brain, write_back=True)
         except PermissionError as e:
             print(f"\nDENIED: {e}")
             return 3
         except KeyError as e:
             print(f"\nNOT FOUND: {e}")
             return 2
+        if a.write and sc.write_status not in WRITE_OK:
+            print(f"\nWRITE NOT RECORDED: {sc.write_status}")
+            return 5
         return 0
 
     # eval

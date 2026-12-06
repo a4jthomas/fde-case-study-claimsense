@@ -6,11 +6,16 @@
     GET /api/v1/claims/{claim_id}
     GET /api/v1/claims/{claim_id}/documents
     GET /api/v1/policies/{policy_id}
+    GET /api/v1/claims/{claim_id}/triage-result      latest recorded result
+    PUT /api/v1/claims/{claim_id}/triage-result      the only write; idempotent
 
 Scope is enforced here, never in the model: role ``adjuster`` sees only claims
 assigned to them, role ``lead`` sees all. Every request is appended to an audit
 log (identity, path, status). Same request with two identities gives one 200 and
-one 403, which is the RBAC proof.
+one 403, which is the RBAC proof. Every other write method returns 405.
+
+The write needs ``Idempotency-Key`` and ``If-Match: <claim.version>`` headers. See
+claimsense-engagement/milestone/04-integration-contracts.md for the rules.
 """
 from __future__ import annotations
 
@@ -25,12 +30,15 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .keys import DEFAULT_KEYS_PATH, hash_key, load_keys
-from .store import Store
+from .store import Store, WriteError
+from .triage_result import validate
 
 PREFIX = "/api/v1"
 _CLAIM = re.compile(rf"^{PREFIX}/claims/([\w-]+)$")
 _CLAIM_DOCS = re.compile(rf"^{PREFIX}/claims/([\w-]+)/documents$")
 _POLICY = re.compile(rf"^{PREFIX}/policies/([\w-]+)$")
+_TRIAGE = re.compile(rf"^{PREFIX}/claims/([\w-]+)/triage-result$")
+MAX_BODY_BYTES = 64 * 1024
 _audit_lock = threading.Lock()
 
 
@@ -68,6 +76,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
         self._audit(status, who)
+
+    def _error(self, status: int, code: str, message: str, who: str | None, retryable: bool = False) -> None:
+        self._send(status, {"status": status, "code": code, "message": message, "retryable": retryable}, who)
 
     def _audit(self, status: int, who: str | None) -> None:
         if not self.server.audit_path:
@@ -135,12 +146,66 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, {"error": "forbidden", "detail": "no claim of yours references this policy"}, who)
             return self._send(200, pol, who)
 
+        m = _TRIAGE.match(path)
+        if m:
+            claim = st.claims.get(m.group(1))
+            if claim is None:
+                return self._send(404, {"error": "claim not found"}, who)
+            if not self._can_see(p, claim):
+                return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+            latest = st.latest_result(claim["claim_id"])
+            if latest is None:
+                return self._send(404, {"error": "no triage result recorded for this claim"}, who)
+            return self._send(200, latest, who)
+
         return self._send(404, {"error": "no such route"}, who)
 
-    def do_POST(self) -> None:  # noqa: N802  read-only API
+    def _read_only(self) -> None:
         self._send(405, {"error": "read-only API"}, (self._principal() or {}).get("adjuster"))
 
-    do_PUT = do_DELETE = do_PATCH = do_POST
+    do_POST = do_DELETE = do_PATCH = _read_only
+
+    def do_PUT(self) -> None:  # noqa: N802  only the triage-result route is writable
+        path = urlparse(self.path).path.rstrip("/")
+        m = _TRIAGE.match(path)
+        if not m:
+            return self._read_only()
+        p = self._principal()
+        if p is None:
+            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+        who = p["adjuster"]
+        claim = self.server.store.claims.get(m.group(1))
+        if claim is None:
+            return self._send(404, {"error": "claim not found"}, who)
+        if not self._can_see(p, claim):
+            return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+
+        key = self.headers.get("Idempotency-Key", "").strip()
+        if not key or len(key) > 128:
+            return self._error(422, "IDEMPOTENCY_KEY_REQUIRED", "send an Idempotency-Key header (1 to 128 characters)", who)
+        if_match = self.headers.get("If-Match", "").strip().strip('"')
+        if not if_match.isdigit():
+            return self._error(422, "IF_MATCH_REQUIRED", "send If-Match: <the claim's version>", who)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY_BYTES:
+            self.close_connection = True  # do not read an oversized body
+            return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
+        try:
+            body = json.loads(self.rfile.read(length) or b"null")
+        except (ValueError, UnicodeDecodeError):
+            return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
+        problems = validate(body, claim)
+        if problems:
+            return self._error(422, "INVALID_BODY", "; ".join(problems[:5]), who)
+
+        try:
+            result = self.server.store.write_triage_result(claim["claim_id"], key, body, int(if_match))
+        except WriteError as e:
+            return self._error(e.status, e.code, e.message, who, e.retryable)
+        return self._send(200, result, who)
 
 
 def make_server(
@@ -150,10 +215,11 @@ def make_server(
     keys_path: str | Path | None = None,
     audit_path: str | Path | None = None,
     host: str = "127.0.0.1",
+    state_path: str | Path | None = None,
 ) -> ApiServer:
     return ApiServer(
         (host, port),
-        Store(data_dir),
+        Store(data_dir, state_path=state_path),
         load_keys(keys_path),
         Path(audit_path) if audit_path else None,
     )
@@ -166,8 +232,11 @@ def main() -> int:
     ap.add_argument("--data-dir")
     ap.add_argument("--keys-file", default=str(DEFAULT_KEYS_PATH))
     ap.add_argument("--audit-file", default=str(Path(DEFAULT_KEYS_PATH).with_name("audit.jsonl")))
+    ap.add_argument("--state-file", default=str(Path(DEFAULT_KEYS_PATH).with_name("state.jsonl")),
+                    help="append-only log of recorded triage results; replayed on start-up")
     a = ap.parse_args()
-    srv = make_server(a.port, data_dir=a.data_dir, keys_path=a.keys_file, audit_path=a.audit_file, host=a.host)
+    srv = make_server(a.port, data_dir=a.data_dir, keys_path=a.keys_file, audit_path=a.audit_file, host=a.host,
+                      state_path=a.state_file)
     if not srv.keys:
         print("warning: no API keys found. Run `python -m claimsense_api.keys --demo` first.")
     print(f"ClaimSense API on http://{a.host}:{a.port}{PREFIX}  ({len(srv.store.claims)} claims, {len(srv.keys)} keys)")

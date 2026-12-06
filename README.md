@@ -42,7 +42,7 @@ The agent only **recommends**. A denial, an SIU referral and any payment above t
 ```
 platform/
   db/         the 3 seed CSVs · schema.sql · docker-compose + load.sh (optional Postgres)
-  api/        claimsense_api: read-only REST API, key auth, per-adjuster scope, audit log
+  api/        claimsense_api: REST API, key auth, per-adjuster scope, audit log, one idempotent write (triage result)
 agent/        claimsense_agent: pipeline, guardrails, golden eval suite, tests
 labs/         rbac_demo.py, the two-adjuster 200/403 proof
 claimsense-engagement/   the charter: DECISIONS.md, problem, success criteria, stakeholders, integrations

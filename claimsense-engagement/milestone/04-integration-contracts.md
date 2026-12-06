@@ -91,14 +91,16 @@ interface TriageResultOutput {
 
 **Idempotency and write rules**
 
-1. **Key.** `Idempotency-Key = sha256(claim_id + ":" + input_hash + ":" + rules_version)`, where `input_hash` is a hash of the claim, policy and document bundle the decision used. The same inputs and rules always produce the same key.
-2. **Replay.** The server stores key to response for at least 24 hours. A repeat with the same key and the same body returns the original `200` with `replayed: true` and writes nothing.
+1. **Key.** `Idempotency-Key = sha256(claim_id + ":" + input_hash + ":" + rules_version + ":" + result_hash)`. `input_hash` covers the claim, policy and documents the decision used, excluding the claim `version` (so a re-run on unchanged facts gives the same key). `rules_version` is a hash of the rule and agent code plus the brain name. `result_hash` covers the result body excluding `trace_id`, which changes on every run. The same facts, rules and result always produce the same key; a model that words the same facts differently produces a different result and so a different key.
+2. **Replay comes first.** The server stores key to response for 24 hours. A repeat with the same key and the same body (ignoring `trace_id`) returns the original `200` with `replayed: true` and writes nothing. This is checked before `If-Match`, so a retry after a success whose response was lost still gets its answer even though the claim version has since moved.
 3. **Conflict.** The same key with a different body returns `409 IDEMPOTENCY_KEY_REUSED`. The agent does not retry and escalates to `ADJUSTER_REVIEW`.
-4. **Concurrency.** `If-Match` carries the claim version read. If the claim changed, the server returns `409 STALE_VERSION`; the agent re-reads, re-runs the pipeline and writes with a new key.
-5. **Never overwrite a human.** If a human has already set a queue or decision on the claim, the server returns `409 HUMAN_DECISION_PRESENT` and the agent stops.
-6. **Retries.** Retry only `429`, `503` and network timeouts, with exponential backoff and jitter, at most 3 attempts, always with the same key. Never retry `4xx` other than `429`.
+4. **Concurrency.** `If-Match` carries the claim version read. If the claim changed, the server returns `409 STALE_VERSION`; the agent re-reads, re-runs the pipeline and writes once more with the key that result earns.
+5. **Never overwrite a human.** If a human has already recorded a decision on the claim, the server returns `409 HUMAN_DECISION_PRESENT` and the agent stops. Humans record decisions through the claims system's own workflow; the API exposes only a hook for it (`Store.record_human_decision`) until that integration exists.
+6. **Retries.** Retry only `429`, `503` and network errors, with exponential backoff and jitter, at most 3 attempts, always with the same key. Never retry any other `4xx`.
 7. **No money.** This call records a recommendation. No payment is released by it.
-8. **Atomicity.** Queue and recommendation are written together or not at all.
+8. **Atomicity.** The write is persisted to the state log before it is applied in memory; if persisting fails the server returns `503 STORE_UNAVAILABLE` (retryable) and nothing has changed. Queue and recommendation are one record.
+9. **Validation (`422 INVALID_BODY`).** Unknown or missing fields, wrong types, `claim_id` not matching the URL, and `queue` / `payment_status` that disagree are rejected. The server also re-checks criterion A1: an `AUTO_APPROVED_WITHIN_AUTHORITY` result must be `COVERED` and cite the claim's own policy, or it is refused. Missing or malformed headers return `422 IDEMPOTENCY_KEY_REQUIRED` or `422 IF_MATCH_REQUIRED`.
+10. **Read back.** `GET /claims/{claim_id}/triage-result` returns the latest recorded result, or `404` if none.
 
 ---
 

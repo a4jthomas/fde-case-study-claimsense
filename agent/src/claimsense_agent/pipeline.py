@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import rules
+from . import rules, writeback
 from .agents import coverage as coverage_agent
 from .agents import evidence as evidence_agent
 from .agents import handoff as handoff_agent
@@ -38,6 +38,7 @@ class Scorecard:
     checks: list[tuple[str, bool, str]] = field(default_factory=list)
     brain: str = "mock"
     model_degraded: bool = False
+    write_status: str = "not_requested"
 
 
 def _model_visible_text(bundle: dict[str, Any]) -> dict[str, str]:
@@ -62,6 +63,7 @@ def run_pipeline(
     demo_tripwire: bool = False,
     bundle: dict[str, Any] | None = None,
     brain: Brain | None = None,
+    write_back: bool = False,
 ) -> Scorecard:
     brain = brain or MockBrain()
     model_degraded: list[str] = []
@@ -166,13 +168,62 @@ def run_pipeline(
         for line in json.dumps(h.payload, indent=2, ensure_ascii=False).splitlines():
             print("        " + line)
 
-    # ---- 5. scorecard -------------------------------------------------------
-    sc = _build_scorecard(triage, ev, cov, h, q.quarantined, brain.name, bool(model_degraded))
+    # ---- 5. write-back (optional): record the recommendation, exactly once ---
+    write_status = "not_requested"
+    if write_back:
+        with tracer.span("write_back.idempotent", kind="tool") as w:
+            write_status = _write_back(w, repo, raw, triage, h, brain, tracer.trace_id)
+
+    # ---- 6. scorecard -------------------------------------------------------
+    sc = _build_scorecard(triage, ev, cov, h, q.quarantined, brain.name, bool(model_degraded), write_status)
     _print_scorecard(sc, tracer)
     return sc
 
 
-def _build_scorecard(triage, ev, cov, h, quarantined: bool, brain: str = "mock", model_degraded: bool = False) -> Scorecard:
+WRITE_OK = ("recorded", "replayed")
+
+
+def _write_back(w: Tracer, repo, raw: dict[str, Any], triage, h, brain: Brain, trace_id: str) -> str:
+    """Record the handoff on the claim. Returns a short status; never raises for an expected refusal."""
+    if not hasattr(repo, "write_triage_result"):
+        w.event(f"the {repo.backend} backend cannot record results; use --api", level="warn")
+        return "unsupported"
+    rules_ver = writeback.rules_version(brain.name)
+    body = writeback.build_triage_result(h.payload, total_loss=triage.total_loss, trace_id=trace_id, rules_ver=rules_ver)
+    key = writeback.idempotency_key(
+        body["claim_id"], writeback.input_hash(raw), rules_ver, writeback.result_hash(body)
+    )
+    version = raw["claim"].get("version")
+    w.kv("claim version read", version)
+    w.kv("idempotency key", key[:16] + "...")
+    try:
+        res = repo.write_triage_result(body, claim_version=version, key=key)
+    except writeback.StaleVersion as e:
+        w.event(f"STALE: {e.message}. Re-read and re-run before writing again", level="block")
+        return "stale_version"
+    except writeback.HumanDecisionPresent as e:
+        w.event(f"a person already decided this claim ({e.message}); the agent stops", level="block")
+        return "human_decision_present"
+    except writeback.KeyReused as e:
+        w.event(f"idempotency key conflict ({e.message}); not retried; ESCALATE to ADJUSTER_REVIEW", level="block")
+        return "key_reused"
+    except writeback.InvalidResult as e:
+        w.event(f"server rejected the result: {e.message}", level="block")
+        return "invalid"
+    except writeback.WriteUnavailable as e:
+        w.event(f"write not completed: {e}", level="block")
+        return "unavailable"
+    if res.get("replayed"):
+        w.event(f"already recorded as {res['result_id']}; nothing written (safe replay)", level="ok")
+        return "replayed"
+    w.event(f"recorded {res['result_id']}; claim is now at version {res['claim_version']}", level="ok")
+    return "recorded"
+
+
+def _build_scorecard(
+    triage, ev, cov, h, quarantined: bool, brain: str = "mock", model_degraded: bool = False,
+    write_status: str = "not_requested",
+) -> Scorecard:
     paid = cov.payable_usd is not None and not cov.blocked
     citation_present = bool(cov.cited) if paid else True
     siu_ok = triage.fraud_score < rules.SIU_FRAUD_SCORE or h.queue == rules.QUEUE_SIU
@@ -187,6 +238,8 @@ def _build_scorecard(triage, ev, cov, h, quarantined: bool, brain: str = "mock",
         ("injury / total loss never auto-approved", senior_ok, "ok" if senior_ok else "AUTO-APPROVED"),
         ("handoff decision made", True, f"-> {h.queue}"),
     ]
+    if write_status != "not_requested":
+        checks.append(("result recorded once (idempotent)", write_status in WRITE_OK, write_status))
     return Scorecard(
         claim_id=triage.claim_id,
         category=triage.category,
@@ -203,6 +256,7 @@ def _build_scorecard(triage, ev, cov, h, quarantined: bool, brain: str = "mock",
         checks=checks,
         brain=brain,
         model_degraded=model_degraded,
+        write_status=write_status,
     )
 
 
