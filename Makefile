@@ -6,6 +6,7 @@ SHELL := /bin/bash
 PY    ?= python
 CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
+BRAIN ?= mock
 
 .PHONY: help agent eval smoke test api keys rbac list tripwire db db-down
 
@@ -15,8 +16,8 @@ help: ## show this list
 list: ## list the 20 seed claim ids
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent list
 
-agent: ## triage one claim offline (CLAIM=CLM-2024-1800)
-	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock
+agent: ## triage one claim (CLAIM=CLM-2024-1800 BRAIN=mock|bedrock)
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --brain $(BRAIN)
 
 tripwire: ## show the output guardrail blocking an uncited payment statement
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock --demo-tripwire

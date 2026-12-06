@@ -39,25 +39,26 @@ def apply_mutations(bundle: dict[str, Any], mutations: dict[str, Any]) -> dict[s
     return b
 
 
-def run_case(repo, case: dict[str, Any]) -> tuple[bool, dict[str, Any], dict[str, Any]]:
+def run_case(repo, case: dict[str, Any], brain=None) -> tuple[bool, dict[str, Any], dict[str, Any]]:
     base = repo.get_claim_bundle(case["claim_id"])
     bundle = apply_mutations(base, case.get("mutations", {}))
     with contextlib.redirect_stdout(io.StringIO()):
         sc = run_pipeline(
-            repo, case["claim_id"], tracer=Tracer(), demo_tripwire=case.get("demo_tripwire", False), bundle=bundle
+            repo, case["claim_id"], tracer=Tracer(), demo_tripwire=case.get("demo_tripwire", False), bundle=bundle,
+            brain=brain,
         )
     actual = asdict(sc)
     wrong = {k: {"expected": v, "actual": actual.get(k)} for k, v in case["expected"].items() if actual.get(k) != v}
     return (not wrong), actual, wrong
 
 
-def run_suite(repo, suite: str = "golden") -> dict[str, Any]:
+def run_suite(repo, suite: str = "golden", brain=None) -> dict[str, Any]:
     cases = load_golden()["cases"]
     if suite == "smoke":
         cases = [c for c in cases if c["kind"] == "real"]
     results, failures = [], []
     for case in cases:
-        ok, _, wrong = run_case(repo, case)
+        ok, _, wrong = run_case(repo, case, brain)
         results.append((case, ok))
         if not ok:
             failures.append({"id": case["id"], "kind": case["kind"], "wrong": wrong, "why": case.get("why", "")})

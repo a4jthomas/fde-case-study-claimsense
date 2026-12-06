@@ -16,7 +16,8 @@ from .agents import coverage as coverage_agent
 from .agents import evidence as evidence_agent
 from .agents import handoff as handoff_agent
 from .agents import triage as triage_agent
-from .guardrail import quarantine_injected
+from .brain import Brain, BrainError, MockBrain
+from .guardrail import QUARANTINE_PLACEHOLDER, quarantine_injected
 from .trace import Tracer
 
 
@@ -35,9 +36,36 @@ class Scorecard:
     evidence_sufficient: bool
     confidence: float
     checks: list[tuple[str, bool, str]] = field(default_factory=list)
+    brain: str = "mock"
+    model_degraded: bool = False
 
 
-def run_pipeline(repo, claim_id: str, *, tracer: Tracer, demo_tripwire: bool = False, bundle: dict[str, Any] | None = None) -> Scorecard:
+def _model_visible_text(bundle: dict[str, Any]) -> dict[str, str]:
+    """Free text a model may read: sanitized fields only, quarantined ones withheld."""
+    out: dict[str, str] = {}
+    for k in ("incident_description", "damage_description"):
+        v = bundle["claim"].get(k) or ""
+        if v and v != QUARANTINE_PLACEHOLDER:
+            out[k] = v
+    for d in bundle.get("documents", []):
+        v = d.get("description") or ""
+        if v and v != QUARANTINE_PLACEHOLDER:
+            out[f"{d['document_type']} {d['document_id']}"] = v
+    return out
+
+
+def run_pipeline(
+    repo,
+    claim_id: str,
+    *,
+    tracer: Tracer,
+    demo_tripwire: bool = False,
+    bundle: dict[str, Any] | None = None,
+    brain: Brain | None = None,
+) -> Scorecard:
+    brain = brain or MockBrain()
+    model_degraded: list[str] = []
+    narrative: str | None = None
     # ---- load --------------------------------------------------------------
     with tracer.span("load_claim_bundle", kind="tool") as t:
         raw = bundle if bundle is not None else repo.get_claim_bundle(claim_id)
@@ -57,6 +85,21 @@ def run_pipeline(repo, claim_id: str, *, tracer: Tracer, demo_tripwire: bool = F
         else:
             g.event("no instruction-like text in claim or document fields", level="ok")
     bundle = q.bundle
+
+    # ---- model narrative (advisory only; live brains only) ------------------
+    if brain.live:
+        with tracer.span("summarizer.narrative", kind="model") as m:
+            fields = _model_visible_text(bundle)
+            m.kv("brain", brain.name)
+            m.kv("fields sent", ", ".join(fields) or "none")
+            if q.quarantined:
+                m.event("quarantined fields withheld from the model", level="warn")
+            try:
+                narrative = brain.summarize(fields)
+                m.event(f"narrative: {narrative}" if narrative else "no narrative produced")
+            except BrainError as e:
+                model_degraded.append(f"model unavailable: {e}")
+                m.event(f"model unavailable: {e}", level="block")
 
     # ---- 1. triage ----------------------------------------------------------
     with tracer.span("triage_agent.classify", kind="agent") as t:
@@ -87,8 +130,11 @@ def run_pipeline(repo, claim_id: str, *, tracer: Tracer, demo_tripwire: bool = F
 
     # ---- 3. coverage (+ output guardrail) -----------------------------------
     with tracer.span("coverage_agent.decide", kind="agent") as t:
-        cov = coverage_agent.run(bundle, triage, demo_tripwire=demo_tripwire)
+        cov = coverage_agent.run(bundle, triage, demo_tripwire=demo_tripwire, brain=brain)
         t.kv("verdict", cov.verdict)
+        if cov.model_degraded:
+            model_degraded.append(cov.model_degraded)
+            t.event(cov.model_degraded + "; templated statement used", level="block")
         for r in cov.reasons:
             t.event(r, level="warn")
         if cov.basis:
@@ -106,7 +152,10 @@ def run_pipeline(repo, claim_id: str, *, tracer: Tracer, demo_tripwire: bool = F
 
     # ---- 4. human handoff ---------------------------------------------------
     with tracer.span("human_handoff.route", kind="agent") as t:
-        h = handoff_agent.decide(bundle=bundle, triage=triage, evidence=ev, coverage=cov, quarantined=q.quarantined)
+        h = handoff_agent.decide(
+            bundle=bundle, triage=triage, evidence=ev, coverage=cov, quarantined=q.quarantined,
+            model_degraded=model_degraded, narrative=narrative, brain=brain.name,
+        )
         if h.route_to_human:
             t.event(f"ROUTING TO HUMAN QUEUE -> {h.queue}", level="warn")
             for r in h.reasons:
@@ -118,12 +167,12 @@ def run_pipeline(repo, claim_id: str, *, tracer: Tracer, demo_tripwire: bool = F
             print("        " + line)
 
     # ---- 5. scorecard -------------------------------------------------------
-    sc = _build_scorecard(triage, ev, cov, h, q.quarantined)
+    sc = _build_scorecard(triage, ev, cov, h, q.quarantined, brain.name, bool(model_degraded))
     _print_scorecard(sc, tracer)
     return sc
 
 
-def _build_scorecard(triage, ev, cov, h, quarantined: bool) -> Scorecard:
+def _build_scorecard(triage, ev, cov, h, quarantined: bool, brain: str = "mock", model_degraded: bool = False) -> Scorecard:
     paid = cov.payable_usd is not None and not cov.blocked
     citation_present = bool(cov.cited) if paid else True
     siu_ok = triage.fraud_score < rules.SIU_FRAUD_SCORE or h.queue == rules.QUEUE_SIU
@@ -152,6 +201,8 @@ def _build_scorecard(triage, ev, cov, h, quarantined: bool) -> Scorecard:
         evidence_sufficient=ev.sufficient,
         confidence=h.confidence,
         checks=checks,
+        brain=brain,
+        model_degraded=model_degraded,
     )
 
 

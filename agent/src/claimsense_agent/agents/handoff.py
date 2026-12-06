@@ -29,7 +29,11 @@ def decide(
     evidence: EvidenceResult,
     coverage: CoverageDecision,
     quarantined: bool,
+    model_degraded: list[str] | None = None,
+    narrative: str | None = None,
+    brain: str = "mock",
 ) -> HandoffDecision:
+    model_degraded = model_degraded or []
     claim = bundle["claim"]
     est = claim["repair_estimate_usd"]
     reasons: list[str] = []
@@ -55,6 +59,8 @@ def decide(
             reasons.append("output guardrail blocked the draft statement")
         if quarantined:
             reasons.append("free text quarantined as possible prompt injection")
+        for note in model_degraded:
+            reasons.append(note)
         if coverage.verdict not in (COVERED, NOT_COVERED):
             reasons.append("coverage could not be determined")
         if evidence.missing:
@@ -73,6 +79,7 @@ def decide(
 
     conf = 1.0 - 0.5 * triage.fraud_score - 0.1 * (len(evidence.missing) + len(evidence.pending))
     conf -= 0.1 * len(evidence.data_flags) + (0.3 if quarantined else 0.0) + (0.3 if coverage.blocked else 0.0)
+    conf -= 0.2 if model_degraded else 0.0
     confidence = round(min(0.99, max(0.05, conf)), 2)
 
     route = queue != rules.QUEUE_AUTO
@@ -91,4 +98,9 @@ def decide(
         "pending_documents": evidence.pending,
         "confidence": confidence,
     }
+    if narrative:
+        # Advisory text from a model, shown to the adjuster. Untrusted: never used in a decision.
+        payload["narrative"] = narrative
+    if brain != "mock":
+        payload["brain"] = brain
     return HandoffDecision(queue=queue, route_to_human=route, reasons=reasons, confidence=confidence, payload=payload)

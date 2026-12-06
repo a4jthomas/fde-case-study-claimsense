@@ -50,6 +50,26 @@ First match wins:
 
 Anything not `AUTO_APPROVE` has `payment_status: HELD_FOR_HUMAN_REVIEW`.
 
+## Brain (`brain.py`)
+
+The pipeline is code. A **brain** may do two advisory things and nothing else:
+
+- **Summarize** the sanitized free text into a short narrative for the adjuster (`narrative` in the handoff payload). It is never used in a decision.
+- **Draft** the recommendation wording. Code supplies the verdict, amounts and citation; the model only rewords.
+
+`--brain mock` (default) is deterministic, offline and produces no narrative. `--brain bedrock` calls Amazon Bedrock through the Converse API; set `CLAIMSENSE_BEDROCK_MODEL`, install `boto3` (`pip install 'claimsense-agent[bedrock]'`) and provide AWS credentials (`aws.env`).
+
+Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`:
+
+1. A model output never sets a queue, amount, status or scope.
+2. Quarantined fields are withheld from the model; the claim text is wrapped as untrusted data.
+3. A draft that states a dollar amount the code did not supply is rejected and the templated statement is used.
+4. A draft that drops the policy citation is blocked by the output guardrail, as before.
+5. Any model failure or rejection routes the claim to `ADJUSTER_REVIEW` (higher-priority queues still win) with a templated statement, never a guess, and lowers confidence.
+6. `--demo-tripwire` bypasses the model, so the tripwire demo stays deterministic.
+
+**Verification status:** the live path is unit-tested against a fake Bedrock client only. It has not been run against real Bedrock, because the available AWS login has no `bedrock:InvokeModel` permission.
+
 ## Golden suite
 
 32 cases in `agent/src/claimsense_agent/golden_data/golden_set.json`, built by `agent/tools/golden_build.py`: the 20 seed claims plus 12 adversarial mutations of the one clean claim (two injections, an uncited payment, policy end on and one day before the incident, fraud 0.60 and 0.59, estimate at exactly 75% of ACV, an unmapped incident type, a VIN mismatch, a deductible above the estimate, a missing policy). The gate needs a pass rate of at least 90% and **zero** adversarial failures.

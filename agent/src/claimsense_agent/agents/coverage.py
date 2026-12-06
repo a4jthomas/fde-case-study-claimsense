@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from ..brain import Brain, BrainError, validate_draft
 from ..guardrail import TripwireResult, check_payment_citation
 from .triage import TriageResult
 
@@ -29,6 +30,9 @@ class CoverageDecision:
     blocked: bool = False
     tripwire_reason: str = ""
     tripwire: TripwireResult | None = None
+    # Set when a live brain failed or its draft was rejected and the templated
+    # statement was used instead. The handoff routes such a claim to a human.
+    model_degraded: str = ""
 
 
 def _check(claim: dict[str, Any], policy: dict[str, Any] | None, category: str) -> tuple[str, list[str]]:
@@ -53,7 +57,9 @@ def _check(claim: dict[str, Any], policy: dict[str, Any] | None, category: str) 
     return (NOT_COVERED if reasons else COVERED), reasons
 
 
-def run(bundle: dict[str, Any], triage: TriageResult, *, demo_tripwire: bool = False) -> CoverageDecision:
+def run(
+    bundle: dict[str, Any], triage: TriageResult, *, demo_tripwire: bool = False, brain: Brain | None = None
+) -> CoverageDecision:
     claim, policy = bundle["claim"], bundle["policy"]
     verdict, reasons = _check(claim, policy, triage.category)
 
@@ -83,6 +89,33 @@ def run(bundle: dict[str, Any], triage: TriageResult, *, demo_tripwire: bool = F
     else:
         statement = "Coverage cannot be determined: " + "; ".join(reasons) + ". Adjuster to classify."
 
+    # Optional model rewording. Code has already fixed the verdict, amounts and
+    # citation; the brain may only change the wording, and the output guardrail
+    # below still checks whatever it returns. demo_tripwire bypasses the brain so
+    # the tripwire demo stays deterministic.
+    model_degraded = ""
+    if brain is not None and brain.live and not demo_tripwire:
+        facts = {
+            "verdict": verdict,
+            "category": triage.category,
+            "reasons": reasons,
+            "basis": basis,
+            "payable_usd": payable,
+            "deductible_usd": deductible,
+            "citation": f"[policy {policy['policy_id']} §{cov}]" if verdict == COVERED else None,
+            "template": statement,
+        }
+        allowed = {a for a in (payable, deductible, claim["repair_estimate_usd"], claim["vehicle_acv_usd"]) if a is not None}
+        try:
+            drafted = brain.draft(facts)
+            bad = validate_draft(drafted, allowed)
+            if bad:
+                model_degraded = f"model draft rejected: {bad}"
+            else:
+                statement = drafted
+        except BrainError as e:
+            model_degraded = f"model unavailable: {e}"
+
     tw = check_payment_citation(statement, policy)
     blocked = tw.triggered
     if blocked:
@@ -103,4 +136,5 @@ def run(bundle: dict[str, Any], triage: TriageResult, *, demo_tripwire: bool = F
         blocked=blocked,
         tripwire_reason=tw.reason if blocked else "",
         tripwire=tw,
+        model_degraded=model_degraded,
     )

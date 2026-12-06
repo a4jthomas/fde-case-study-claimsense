@@ -5,7 +5,7 @@ One codebase: a **claims data platform**, a **triage agent**, a **governed REST 
 ```bash
 make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 20 real + 12 adversarial cases
-make test    # 29 unit tests (agent + API)
+make test    # 45 unit tests (agent + API)
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 ```
 
@@ -68,7 +68,8 @@ evidence/     real captured output of the runs above
 
 ## Honest status
 
-- **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 29 unit tests and the captured runs in [evidence/](evidence/).
+- **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 45 unit tests and the captured runs in [evidence/](evidence/).
 - **Not verified here:** `make` targets (no GNU make on the build machine, so the underlying commands were run directly) and the optional Postgres path (`schema.sql`, `load.sh`, no Docker available).
-- **Not built:** a web console (the bank repo has a Next.js Ops Console; this version has the API only), an LLM brain (only the deterministic mock brain exists), MCP/Slack integrations, AWS deploy ladders, and notebooks.
+- **Built, not verified live:** a Bedrock brain (`--brain bedrock`, see [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md)). It is unit-tested against a fake client; the available AWS login has no `bedrock:InvokeModel` permission, so no real call has been made.
+- **Not built:** a web console (the bank repo has a Next.js Ops Console; this version has the API only), MCP/Slack integrations, AWS deploy ladders, and notebooks.
 - **The golden set is small and self-labeled:** 32 cases, hand-labeled from the rules by the same team that wrote them. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.
