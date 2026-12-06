@@ -78,7 +78,7 @@ evidence/     real captured output of the runs above
 - **Python 3.10 and 3.12:** agent and API unit tests, the golden gate (zero adversarial failures), and `make report` (success criteria A1 to A6). A failing criterion fails the build.
 - **Console:** typecheck, production build, and the 14 Playwright browser tests in Chromium.
 
-The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. CI has not run yet on GitHub as of this commit; the steps were verified locally, not on a runner.
+The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. The first run on GitHub (2026-12-06) passed all three jobs.
 
 ## Honest status
 
