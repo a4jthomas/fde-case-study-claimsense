@@ -2,6 +2,13 @@
 
 Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 
+## 2026-12-06 - The agent gets its own key kind; people and the agent can each do only their half
+- **Decision:** A third key role, `agent`, acts for one adjuster (same claim scope) and may read and `PUT triage-result` but not `PUT decision`. People (`adjuster`, `lead`) may decide but may not write triage results. Violations return `403 ROLE_NOT_ALLOWED`. The audit log records the role.
+- **Why:** The "agent only recommends" and "never overwrite a human" rules were true by convention only: both used the same keys, so nothing stopped an agent key from approving a claim or a person key from posting a forged agent result. Now the API enforces both directions, so the audit log can tell the agent's writes from a person's.
+- **Alternatives considered:** Block only the agent from deciding (rejected: a person could still post a result that looks like the agent's). Put a flag in the request body (rejected: spoofable). Give the agent a role with no claim scope (rejected: the agent acts as a named adjuster, so scope stays per adjuster).
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** The client's identity system issues service accounts, or the agent needs to read across adjusters
+
 ## 2026-12-06 - Adjuster console built on the REST API, not on the data (supersedes "no web console in v0.1")
 - **Decision:** A Next.js 14 console in `platform/web` shows the claims queue, one claim with the agent's recommendation, and a decision form. It calls only the ClaimSense REST API, server-side; the API key stays in an httpOnly cookie.
 - **Why:** Adjusters need a screen to review the handoff queues and record decisions, the trigger named when the console was deferred. Going through the API (unlike the bank console, which reads Postgres directly) keeps scope, audit and idempotency enforced in one place, so the console cannot show or do more than the key allows.
@@ -13,7 +20,7 @@ Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 - **Decision:** `PUT /claims/{id}/decision` lets a person record APPROVED, DENIED or REFERRED. The first decision wins, `decided_by` comes from the key, and once one exists the agent's write is refused (`HUMAN_DECISION_PRESENT`).
 - **Why:** The "never overwrite a human" rule needs a real way to create a human decision, or it can only be shown in code. Deriving `decided_by` from the key keeps the audit trail honest.
 - **Alternatives considered:** Last decision wins (rejected: a second click could silently reverse a denial). Accept `decided_by` in the body (rejected: spoofable).
-- **Known gap:** the agent and people use the same adjuster seat keys, so the API cannot stop an agent key from deciding. The agent never calls it. A separate agent key kind is the fix.
+- **Known gap (closed the same day):** the agent and people shared adjuster seat keys. Fixed by the entry above this one: a separate `agent` key kind.
 - **Owner:** Forgepoint FDE team
 - **Revisit when:** The real claims system owns decisions, or before any production use
 

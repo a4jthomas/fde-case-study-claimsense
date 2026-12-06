@@ -171,6 +171,8 @@ export default async function ClaimPage({ params, searchParams }: { params: { id
                 {decision.note && <p className="text-cs-muted">“{decision.note}”</p>}
                 <p className="pt-2 text-xs text-cs-muted">The decision is final here. The agent can no longer write to this claim.</p>
               </div>
+            ) : me.role === "agent" ? (
+              <p className="text-sm text-cs-muted">This is an agent key. An agent can recommend but cannot record a decision; sign in with an adjuster key to decide.</p>
             ) : (
               <form action={decideHere} className="space-y-3">
                 <p className="text-xs text-cs-muted">The agent only recommends. Recording a decision stops the agent from writing to this claim.</p>

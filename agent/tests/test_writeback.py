@@ -129,7 +129,8 @@ class PipelineWriteTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
         keys = t / "keys.json"
-        self.alice = mint("alice", "adjuster", keys)
+        self.alice = mint("alice", "adjuster", keys)       # a person: may decide, may not write results
+        self.agent = mint("alice", "agent", keys)          # the agent acting for alice
         self.srv = make_server(0, keys_path=keys, state_path=t / "state.jsonl")
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}/api/v1"
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
@@ -140,7 +141,7 @@ class PipelineWriteTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def repo(self):
-        return ApiRepo(self.base, self.alice)
+        return ApiRepo(self.base, self.agent)
 
     def test_first_run_records_second_run_replays(self):
         self.assertEqual(quiet(self.repo()).write_status, "recorded")
@@ -181,6 +182,11 @@ class PipelineWriteTest(unittest.TestCase):
 
         repo.get_claim_bundle = old_read
         self.assertEqual(quiet(repo).write_status, "stale_version")
+
+    def test_a_persons_key_cannot_write_a_result_and_says_why(self):
+        with self.assertRaises(PermissionError) as cm:
+            ApiRepo(self.base, self.alice).write_triage_result({"claim_id": CLAIM}, claim_version=1, key="K")
+        self.assertIn("agent key", str(cm.exception))
 
     def test_csv_backend_cannot_write(self):
         self.assertEqual(quiet(CsvRepo()).write_status, "unsupported")

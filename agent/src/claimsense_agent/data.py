@@ -218,6 +218,8 @@ def _map_write_error(status: int, err: dict[str, Any]) -> Exception:
     code, msg = err.get("code", ""), err.get("message", "") or err.get("detail", "") or err.get("error", "")
     if status == 401:
         return PermissionError("401 unauthorized: check CLAIMSENSE_API_KEY")
+    if status == 403 and code == "ROLE_NOT_ALLOWED":
+        return PermissionError(f"403 {msg or 'this key may not write results'}. Use an agent key (make keys prints one)")
     if status == 403:
         return PermissionError("403 forbidden: that claim is not assigned to this key")
     if status == 404:

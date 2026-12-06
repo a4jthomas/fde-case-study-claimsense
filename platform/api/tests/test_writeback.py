@@ -40,6 +40,8 @@ class Base(unittest.TestCase):
         self.alice = mint("alice", "adjuster", t / "keys.json")
         self.bob = mint("bob", "adjuster", t / "keys.json")
         self.lead = mint("lead", "lead", t / "keys.json")
+        self.agent = mint("alice", "agent", t / "keys.json")      # the triage agent acting for alice
+        self.agent_bob = mint("bob", "agent", t / "keys.json")
         self.start(t)
 
     def start(self, t):
@@ -75,7 +77,7 @@ class Base(unittest.TestCase):
             h["Idempotency-Key"] = key
         if match is not None:
             h["If-Match"] = match
-        return self.call("PUT", f"/claims/{claim}/triage-result", who or self.alice, payload if payload is not None else body(), h, **kw)
+        return self.call("PUT", f"/claims/{claim}/triage-result", who or self.agent, payload if payload is not None else body(), h, **kw)
 
     def version(self):
         return self.call("GET", f"/claims/{CLAIM}", self.alice)[1]["version"]
@@ -130,17 +132,28 @@ class WriteTest(Base):
         self.assertEqual((status, r["replayed"]), (200, True))
 
     def test_scope_is_enforced_on_write(self):
-        status, _ = self.put(who=self.bob)
-        self.assertEqual(status, 403)
+        status, r = self.put(who=self.agent_bob)  # bob's agent, alice's claim
+        self.assertEqual((status, r.get("code")), (403, None))
         self.assertNotIn(CLAIM, self.srv.store.results)
-        self.assertEqual(self.put(who=self.lead)[0], 200)  # a lead may write any claim
+
+    def test_only_an_agent_key_may_write_a_result(self):
+        for who in (self.alice, self.lead):  # people decide; they do not write the agent's output
+            status, r = self.put(who=who)
+            self.assertEqual((status, r["code"]), (403, "ROLE_NOT_ALLOWED"))
+        self.assertNotIn(CLAIM, self.srv.store.results)
+        self.assertEqual(self.put()[0], 200)
+
+    def test_an_agent_key_can_read_but_only_its_adjusters_claims(self):
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}", self.agent)[0], 200)
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}", self.agent_bob)[0], 403)
+        self.assertEqual(self.call("GET", "/me", self.agent)[1], {"adjuster": "alice", "role": "agent"})
 
     def test_unauthenticated_and_unknown_claim(self):
         req = urllib.request.Request(self.base + f"/claims/{CLAIM}/triage-result", data=b"{}", method="PUT")
         with self.assertRaises(urllib.error.HTTPError) as cm:
             urllib.request.urlopen(req)
         self.assertEqual(cm.exception.code, 401)
-        self.assertEqual(self.put(claim="CLM-NOPE", who=self.lead)[0], 404)
+        self.assertEqual(self.put(claim="CLM-NOPE")[0], 404)
 
     def test_missing_headers_and_bad_bodies_are_422(self):
         self.assertEqual(self.put(key=None)[1]["code"], "IDEMPOTENCY_KEY_REQUIRED")
@@ -230,6 +243,12 @@ class DecisionTest(Base):
         self.assertEqual((status, r["code"]), (409, "HUMAN_DECISION_PRESENT"))
         status, r = self.call("GET", f"/claims/{CLAIM}/decision", self.alice)
         self.assertEqual((status, r["decision"], r["note"]), (200, "APPROVED", "looks fine"))
+
+    def test_an_agent_key_can_never_record_a_decision(self):
+        status, r = self.decide(who=self.agent)
+        self.assertEqual((status, r["code"]), (403, "ROLE_NOT_ALLOWED"))
+        self.assertNotIn(CLAIM, self.srv.store.human_decisions)
+        self.assertEqual(self.put()[0], 200)  # and the agent is still free to write its own result
 
     def test_decided_by_comes_from_the_key_not_the_body(self):
         self.assertEqual(self.decide(decided_by="someone-else")[0], 422)  # unknown field

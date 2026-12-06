@@ -6,12 +6,22 @@ REST API, standard library only. Read-only except for one idempotent write (the 
 
 `Authorization: Bearer <key>` or `X-API-Key: <key>`. Mint keys with `make keys`. Only sha256 hashes are stored (`platform/api/keys.json`, git-ignored).
 
-A key is an adjuster seat with a role:
+A key is a seat with a role. The key carries the adjuster it acts for:
 
 | Role | Sees |
 |---|---|
 | `adjuster` | only claims where `assigned_adjuster` is them, plus the documents and policies of those claims |
 | `lead` | everything |
+| `agent` | the triage agent, acting for one adjuster: the same scope as that adjuster. |
+
+Separation of duties, enforced by the API (`403 ROLE_NOT_ALLOWED`):
+
+| | Read (in scope) | `PUT triage-result` | `PUT decision` |
+|---|---|---|---|
+| `adjuster`, `lead` (people) | yes | **no** | yes |
+| `agent` | yes | yes | **no** |
+
+So the agent can recommend but never decide, and a person cannot forge the agent's output. `make keys` prints an agent key for alice and one for bob; use an agent key as `CLAIMSENSE_API_KEY` for `claimsense-agent run --api --write`.
 
 Scope is enforced in the API, not by the model.
 
@@ -41,7 +51,7 @@ Body `{"decision": "APPROVED" | "DENIED" | "REFERRED", "note": "optional text"}`
 - Once a decision exists, the agent's triage write is refused with `409 HUMAN_DECISION_PRESENT`. A decision also bumps the claim version.
 - Scope applies as for reads. Persisted in `state.jsonl` like the triage result.
 
-**Known limit:** the agent and a person both use adjuster seat keys, so the API cannot tell them apart. The agent never calls this endpoint, but nothing stops its key from doing so. Before production, give the agent its own key kind that cannot decide.
+An `agent` key is refused here with `403 ROLE_NOT_ALLOWED`: only a person can decide.
 
 ## The write: `PUT /claims/{claim_id}/triage-result`
 
@@ -65,7 +75,7 @@ Run it with `claimsense-agent run --claim CLM-2024-1800 --api --write`; run it t
 |---|---|
 | 200 | ok |
 | 401 | missing or unknown key |
-| 403 | the claim or policy exists but is not yours |
+| 403 | the claim or policy exists but is not yours, or the key's role may not do this (`ROLE_NOT_ALLOWED`) |
 | 404 | does not exist |
 | 405 | method not supported on that path |
 | 409 | `STALE_VERSION`, `HUMAN_DECISION_PRESENT`, `IDEMPOTENCY_KEY_REUSED`, `DECISION_ALREADY_RECORDED` |

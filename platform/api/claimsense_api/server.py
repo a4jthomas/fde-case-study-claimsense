@@ -10,7 +10,8 @@
     PUT /api/v1/claims/{claim_id}/triage-result      the only write; idempotent
 
 Scope is enforced here, never in the model: role ``adjuster`` sees only claims
-assigned to them, role ``lead`` sees all. Every request is appended to an audit
+assigned to them, role ``lead`` sees all, role ``agent`` acts for one adjuster (their scope) and
+is the only role that may write a triage result and the only one that may NOT record a decision. Every request is appended to an audit
 log (identity, path, status). Same request with two identities gives one 200 and
 one 403, which is the RBAC proof. Every other write method returns 405.
 
@@ -89,6 +90,7 @@ class Handler(BaseHTTPRequestHandler):
         entry = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "adjuster": who,
+            "role": (self._principal() or {}).get("role"),
             "method": self.command,
             "path": self.path,
             "status": status,
@@ -191,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
         if p is None:
             return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
         who = p["adjuster"]
+        if p["role"] != "agent":
+            return self._error(403, "ROLE_NOT_ALLOWED", "only an agent key may write a triage result; people record decisions instead", who)
         claim = self.server.store.claims.get(m.group(1))
         if claim is None:
             return self._send(404, {"error": "claim not found"}, who)
@@ -230,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
         if p is None:
             return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
         who = p["adjuster"]
+        if p["role"] == "agent":
+            return self._error(403, "ROLE_NOT_ALLOWED", "an agent key cannot record a decision; only a person can", who)
         claim = self.server.store.claims.get(claim_id)
         if claim is None:
             return self._send(404, {"error": "claim not found"}, who)

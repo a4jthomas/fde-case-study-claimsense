@@ -18,7 +18,7 @@ cd platform/web && npm install
 make web                      # the console, on :3100
 ```
 
-Sign in with a key printed by `make keys`. An `adjuster` key sees only its own claims; a `lead` key sees all. To fill the queue, triage claims with the agent: `claimsense-agent run --claim CLM-2024-1800 --api --write` (set `CLAIMSENSE_API_KEY` to the same key).
+Sign in with an `adjuster` or `lead` key from `make keys` (an `adjuster` key sees only its own claims; a `lead` key sees all). An `agent` key can sign in to read but the console hides the decision form for it. To fill the queue, triage claims with the agent using an **agent** key: `claimsense-agent run --claim CLM-2024-1800 --api --write` (set `CLAIMSENSE_API_KEY` to the `ALICE_AGENT` key).
 
 Point the console at a different API with `CLAIMSENSE_API_URL` (default `http://localhost:3200/api/v1`, see `.env.example`).
 
@@ -26,7 +26,7 @@ Point the console at a different API with `CLAIMSENSE_API_URL` (default `http://
 
 - It does not run the agent. The agent writes results through the API; the console only shows them.
 - It does not decide who may decide. `decided_by` is the signed-in seat, set by the API, never by the browser.
-- It is not a production auth system: sign-in is "paste a key". Real deployments need SSO and a separate key kind for the agent (see `docs/api-reference.md`, known limit).
+- It is not a production auth system: sign-in is "paste a key". Real deployments need SSO.
 
 ## Verified
 

@@ -1,9 +1,9 @@
-"""API keys. A key IS an adjuster seat: it carries the adjuster and role.
+"""API keys. A key IS a seat: it carries the adjuster it acts for and a role.
 
 Only sha256 hashes are stored (platform/api/keys.json, git-ignored). The plain
 key is printed once at mint time.
 
-    python -m claimsense_api.keys --demo          # alice, bob (adjusters) + lead
+    python -m claimsense_api.keys --demo          # alice, bob (adjusters), lead, and an agent key for each of alice and bob
     python -m claimsense_api.keys --adjuster carol --role adjuster
 """
 from __future__ import annotations
@@ -15,7 +15,11 @@ import secrets
 from pathlib import Path
 
 DEFAULT_KEYS_PATH = Path(__file__).resolve().parents[1] / "keys.json"
-ROLES = {"adjuster", "lead"}
+# adjuster: a person, sees their own claims, may record a decision.
+# lead:     a person, sees all claims, may record a decision.
+# agent:    the triage agent acting for one adjuster (same scope as that adjuster). May read and
+#           write triage results. May NOT record a decision. People may not write triage results.
+ROLES = {"adjuster", "lead", "agent"}
 
 
 def hash_key(key: str) -> str:
@@ -48,14 +52,15 @@ def main() -> int:
     ap.add_argument("--keys-file")
     a = ap.parse_args()
 
-    seats = [("alice", "adjuster"), ("bob", "adjuster"), ("lead", "lead")] if a.demo else []
+    seats = [("alice", "adjuster"), ("bob", "adjuster"), ("lead", "lead"), ("alice", "agent"), ("bob", "agent")] if a.demo else []
     if a.adjuster:
         seats.append((a.adjuster, a.role))
     if not seats:
         ap.error("pass --demo or --adjuster NAME")
     print("# keys are shown once; only their hashes are stored")
     for name, role in seats:
-        print(f"CLAIMSENSE_API_KEY_{name.upper()}={mint(name, role, a.keys_file)}   # {role}")
+        label = f"{name.upper()}_AGENT" if role == "agent" else name.upper()
+        print(f"CLAIMSENSE_API_KEY_{label}={mint(name, role, a.keys_file)}   # {role}")
     return 0
 
 
