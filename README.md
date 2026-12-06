@@ -43,6 +43,7 @@ The agent only **recommends**. A denial, an SIU referral and any payment above t
 platform/
   db/         the 3 seed CSVs · schema.sql · docker-compose + load.sh (optional Postgres)
   api/        claimsense_api: REST API, key auth, per-adjuster scope, audit log, one idempotent write (triage result)
+  web/        Next.js adjuster console (platform/web): claims queue, claim detail, human decision. Calls the API; never touches data directly
 agent/        claimsense_agent: pipeline, guardrails, golden eval suite, tests
 labs/         rbac_demo.py, the two-adjuster 200/403 proof
 claimsense-engagement/   the charter: DECISIONS.md, problem, success criteria, stakeholders, integrations
@@ -71,5 +72,6 @@ evidence/     real captured output of the runs above
 - **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 45 unit tests and the captured runs in [evidence/](evidence/).
 - **Not verified here:** `make` targets (no GNU make on the build machine, so the underlying commands were run directly) and the optional Postgres path (`schema.sql`, `load.sh`, no Docker available).
 - **Built, not verified live:** a Bedrock brain (`--brain bedrock`, see [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md)). It is unit-tested against a fake client; the available AWS login has no `bedrock:InvokeModel` permission, so no real call has been made.
-- **Not built:** a web console (the bank repo has a Next.js Ops Console; this version has the API only), MCP/Slack integrations, AWS deploy ladders, and notebooks.
+- **Built, lightly verified:** the Next.js adjuster console in `platform/web` (`make web`, see its README). It builds and was exercised against a live API with a scripted form post, not a real browser; it has no automated UI tests.
+- **Not built:** MCP/Slack integrations, AWS deploy ladders, and notebooks.
 - **The golden set is small and self-labeled:** 32 cases, hand-labeled from the rules by the same team that wrote them. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.

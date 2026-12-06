@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-cs-bg font-sans text-cs-ink antialiased;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}

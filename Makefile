@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help agent eval smoke test api keys rbac list tripwire db db-down
+.PHONY: help agent eval smoke test api keys rbac list tripwire web db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ keys: ## mint demo API keys (alice, bob, lead); shown once
 
 api: ## serve the REST API on :$(PORT)
 	cd platform/api && $(PY) -m claimsense_api --port $(PORT)
+
+web: ## the adjuster console on :3100 (needs `make api` running; first time: cd platform/web && npm install)
+	cd platform/web && npm run dev
 
 rbac: ## the two-adjuster 200/403 demo, self-contained
 	$(PY) labs/rbac_demo.py

@@ -2,6 +2,13 @@
 
 Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 
+## 2026-12-06 - Adjuster console built on the REST API, not on the data (supersedes "no web console in v0.1")
+- **Decision:** A Next.js 14 console in `platform/web` shows the claims queue, one claim with the agent's recommendation, and a decision form. It calls only the ClaimSense REST API, server-side; the API key stays in an httpOnly cookie.
+- **Why:** Adjusters need a screen to review the handoff queues and record decisions, the trigger named when the console was deferred. Going through the API (unlike the bank console, which reads Postgres directly) keeps scope, audit and idempotency enforced in one place, so the console cannot show or do more than the key allows.
+- **Alternatives considered:** Read the CSVs or Postgres from Next.js (rejected: it would bypass the RBAC the project exists to prove). Tremor charts and Fraunces/Inter fonts like the bank console (rejected for now: no chart needs them, and fewer dependencies keep the build offline-safe).
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** The client wants SSO, a separate agent key kind, an audit-log view, or the agent triggered from the screen
+
 ## 2026-12-06 - Humans decide through their own endpoint; the agent shares the seat key for now
 - **Decision:** `PUT /claims/{id}/decision` lets a person record APPROVED, DENIED or REFERRED. The first decision wins, `decided_by` comes from the key, and once one exists the agent's write is refused (`HUMAN_DECISION_PRESENT`).
 - **Why:** The "never overwrite a human" rule needs a real way to create a human decision, or it can only be shown in code. Deriving `decided_by` from the key keeps the audit trail honest.
