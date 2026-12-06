@@ -28,6 +28,17 @@ Point the console at a different API with `CLAIMSENSE_API_URL` (default `http://
 - It does not decide who may decide. `decided_by` is the signed-in seat, set by the API, never by the browser.
 - It is not a production auth system: sign-in is "paste a key". Real deployments need SSO.
 
-## Verified
+## Tests
 
-Typecheck and production build pass. Run against a live API, the pages render for an adjuster key, a lead key and a bad key (redirect to sign-in), another adjuster's claim shows "not assigned to you", and the decision form records a decision that then locks the form. Submitting the form was driven with a scripted form post, not a browser; there are no automated UI tests yet.
+```bash
+cd platform/web
+npm install
+npx playwright install chromium     # once, ~150 MB
+npm run test:e2e                    # or: make web-test
+```
+
+14 browser tests (Playwright, Chromium) drive the real console against a real, throwaway ClaimSense API. Global setup mints its own keys, starts the API on port 3210 with a temp state file, and seeds results by running the real agent CLI with an agent key. The console runs on port 3211, so your own `keys.json`, `state.jsonl` and ports 3100 and 3200 are never touched. Takes about a minute.
+
+They cover: unauthenticated redirects, a wrong key, the key staying out of browser scripts (httpOnly, not in the page), sign-out, scope (an adjuster sees only their claims, a lead sees all), what the queue shows per claim, the claim page (citation, untriaged, another adjuster's claim refused, unknown claim), an agent key not being offered the decision form, and recording a decision (it uses the key's identity, locks the form, survives a reload, shows in the queue, and a second different decision is refused).
+
+Not covered: visual layout, other browsers, mobile widths, accessibility audits, and the API-unreachable screen.
