@@ -1,5 +1,7 @@
 # ClaimSense: auto-claims triage engagement
 
+[![CI](https://github.com/a4jthomas/fde-case-study-claimsense/actions/workflows/ci.yml/badge.svg)](https://github.com/a4jthomas/fde-case-study-claimsense/actions/workflows/ci.yml)
+
 One codebase: a **claims data platform**, a **triage agent**, a **governed REST door** with per-adjuster access control, a **golden eval gate**, and the **engagement charter**. It uses the same layout as `fde-casestudy-bank`, applied to auto insurance claims instead of bank disputes.
 
 ```bash
@@ -68,6 +70,15 @@ evidence/     real captured output of the runs above
 | `make db` | optional: Postgres in Docker, schema, CSV load |
 
 `make` is optional. Without it, run the commands in the [Makefile](Makefile) directly, for example `cd agent && PYTHONPATH=src python -m claimsense_agent run --claim CLM-2024-1800 --mock`.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and every pull request, offline with the mock brain and no secrets:
+
+- **Python 3.10 and 3.12:** agent and API unit tests, the golden gate (zero adversarial failures), and `make report` (success criteria A1 to A6). A failing criterion fails the build.
+- **Console:** typecheck, production build, and the 14 Playwright browser tests in Chromium.
+
+The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. CI has not run yet on GitHub as of this commit; the steps were verified locally, not on a runner.
 
 ## Honest status
 
