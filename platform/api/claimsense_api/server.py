@@ -70,12 +70,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: Any, who: str | None = None) -> None:
         data = json.dumps(body).encode()
+        self._audit(status, who)  # audit first: no response exists without its audit line
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-        self._audit(status, who)
 
     def _error(self, status: int, code: str, message: str, who: str | None, retryable: bool = False) -> None:
         self._send(status, {"status": status, "code": code, "message": message, "retryable": retryable}, who)
