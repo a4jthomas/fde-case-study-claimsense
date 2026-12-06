@@ -2,6 +2,7 @@
 .env
 .env.local
 .env*.local
+aws.env
 platform/api/keys.json
 platform/api/audit.jsonl
 
