@@ -21,7 +21,7 @@ A6  Duplicate writes after retry        exactly 0               0               
 Not measured (needs the client or live Bedrock):
   - Whether the rules are right. The golden labels are ours; real accuracy needs client-labeled cases (A2 in Week 4).
   - Handling time and rework: no baseline exists yet, so no improvement can be claimed.
-  - The live Bedrock brain: every number above is the deterministic mock brain. Run `make brain-check` once access is granted.
+  - The live Bedrock brain: every number above is the deterministic mock brain. Run `make brain-check`, then `report.py --brain bedrock`.
   - Adjuster behaviour: the human decision flow is checked for access control, not for usability.
 
 OVERALL: PASS

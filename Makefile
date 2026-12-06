@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help agent eval smoke test api keys rbac list tripwire brain-check report web web-test db db-down
+.PHONY: help agent eval smoke test api keys rbac list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
@@ -30,6 +30,9 @@ brain-check: ## ping Bedrock; if reachable, run the golden gate with the live br
 
 report: ## measure success criteria A1-A6 (golden set, 500 randomized claims, access matrix, retry storm)
 	$(PY) agent/tools/report.py --out evidence/09-criteria-report.txt
+
+report-live: ## the same criteria report with the LIVE Bedrock brain on A1-A4 (needs access; run brain-check first)
+	$(PY) agent/tools/report.py --brain bedrock --out evidence/10-criteria-report-live.txt
 
 smoke: ## the 20 real claims only
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite smoke --min-pass 0.9 --mock
