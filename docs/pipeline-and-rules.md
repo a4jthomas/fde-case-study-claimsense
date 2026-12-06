@@ -68,7 +68,10 @@ Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`:
 5. Any model failure or rejection routes the claim to `ADJUSTER_REVIEW` (higher-priority queues still win) with a templated statement, never a guess, and lowers confidence.
 6. `--demo-tripwire` bypasses the model, so the tripwire demo stays deterministic.
 
-**Verification status:** the live path is unit-tested against a fake Bedrock client only. It has not been run against real Bedrock, because the available AWS login has no `bedrock:InvokeModel` permission.
+**Verification status (2026-12-06):**
+- Verified against real AWS: credentials are valid, and every Converse call is refused (`AccessDeniedException`, no `bedrock:InvokeModel`). The failure path behaves as designed: the claim goes to `ADJUSTER_REVIEW` with the templated statement and lower confidence, and account ARNs are masked in the output.
+- Not yet verified: a successful model response, and the golden gate with the live brain. The identity cannot list models either, so the permitted model id is unknown (the default `us.anthropic.claude-haiku-4-5-20251001-v1:0` was refused).
+- To close it: get `bedrock:InvokeModel` granted (policy printed by the check), `pip install 'claimsense-agent[bedrock]'`, then `make brain-check`. It pings the model and, if reachable, runs the golden gate live and reports pass or fail. The success branch of that script has only been exercised with a fake client.
 
 ## Golden suite
 
