@@ -38,6 +38,9 @@ _CLAIM = re.compile(rf"^{PREFIX}/claims/([\w-]+)$")
 _CLAIM_DOCS = re.compile(rf"^{PREFIX}/claims/([\w-]+)/documents$")
 _POLICY = re.compile(rf"^{PREFIX}/policies/([\w-]+)$")
 _TRIAGE = re.compile(rf"^{PREFIX}/claims/([\w-]+)/triage-result$")
+_DECISION = re.compile(rf"^{PREFIX}/claims/([\w-]+)/decision$")
+DECISIONS = {"APPROVED", "DENIED", "REFERRED"}
+MAX_NOTE = 2000
 MAX_BODY_BYTES = 64 * 1024
 _audit_lock = threading.Lock()
 
@@ -158,6 +161,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "no triage result recorded for this claim"}, who)
             return self._send(200, latest, who)
 
+        m = _DECISION.match(path)
+        if m:
+            claim = st.claims.get(m.group(1))
+            if claim is None:
+                return self._send(404, {"error": "claim not found"}, who)
+            if not self._can_see(p, claim):
+                return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+            d = st.human_decisions.get(claim["claim_id"])
+            if d is None:
+                return self._send(404, {"error": "no human decision recorded for this claim"}, who)
+            return self._send(200, {"claim_id": claim["claim_id"], **d}, who)
+
         return self._send(404, {"error": "no such route"}, who)
 
     def _read_only(self) -> None:
@@ -167,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802  only the triage-result route is writable
         path = urlparse(self.path).path.rstrip("/")
+        if _DECISION.match(path):
+            return self._put_decision(_DECISION.match(path).group(1))
         m = _TRIAGE.match(path)
         if not m:
             return self._read_only()
@@ -203,6 +220,39 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             result = self.server.store.write_triage_result(claim["claim_id"], key, body, int(if_match))
+        except WriteError as e:
+            return self._error(e.status, e.code, e.message, who, e.retryable)
+        return self._send(200, result, who)
+
+    def _put_decision(self, claim_id: str) -> None:
+        """A person records the decision on a claim. Who decided comes from the key, never the body."""
+        p = self._principal()
+        if p is None:
+            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+        who = p["adjuster"]
+        claim = self.server.store.claims.get(claim_id)
+        if claim is None:
+            return self._send(404, {"error": "claim not found"}, who)
+        if not self._can_see(p, claim):
+            return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY_BYTES:
+            self.close_connection = True
+            return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
+        try:
+            body = json.loads(self.rfile.read(length) or b"null")
+        except (ValueError, UnicodeDecodeError):
+            return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
+        if not isinstance(body, dict) or set(body) - {"decision", "note"} or body.get("decision") not in DECISIONS:
+            return self._error(422, "INVALID_BODY", f"body must be {{decision: one of {sorted(DECISIONS)}, note?: string}}", who)
+        note = body.get("note", "")
+        if not isinstance(note, str) or len(note) > MAX_NOTE:
+            return self._error(422, "INVALID_BODY", f"'note' must be a string up to {MAX_NOTE} characters", who)
+        try:
+            result = self.server.store.record_human_decision(claim_id, who, body["decision"], note)
         except WriteError as e:
             return self._error(e.status, e.code, e.message, who, e.retryable)
         return self._send(200, result, who)

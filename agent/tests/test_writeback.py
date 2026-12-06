@@ -160,7 +160,12 @@ class PipelineWriteTest(unittest.TestCase):
             self.assertIn(sc.write_status, ("recorded", "replayed"), f"{cid} -> {sc.queue}")
 
     def test_a_human_decision_stops_the_agent(self):
-        self.srv.store.record_human_decision(CLAIM, "alice", "approved")
+        import json as _json
+        import urllib.request as _rq
+        req = _rq.Request(f"{self.base}/claims/{CLAIM}/decision", data=_json.dumps({"decision": "DENIED"}).encode(),
+                          method="PUT", headers={"Authorization": f"Bearer {self.alice}", "Content-Type": "application/json"})
+        with _rq.urlopen(req) as r:  # a person decides through the real endpoint
+            self.assertEqual(r.status, 200)
         self.assertEqual(quiet(self.repo()).write_status, "human_decision_present")
         self.assertNotIn(CLAIM, self.srv.store.results)
 

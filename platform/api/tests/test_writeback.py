@@ -218,6 +218,51 @@ class DurabilityTest(Base):
         self.assertEqual(self.put()[1]["code"], "HUMAN_DECISION_PRESENT")
 
 
+class DecisionTest(Base):
+    def decide(self, decision="APPROVED", who=None, claim=CLAIM, **extra):
+        return self.call("PUT", f"/claims/{claim}/decision", who or self.alice, {"decision": decision, **extra})
+
+    def test_a_person_records_a_decision_and_it_stops_the_agent(self):
+        self.put()
+        status, r = self.decide(note="looks fine")
+        self.assertEqual((status, r["decided_by"], r["decision"], r["replayed"], r["claim_version"]), (200, "alice", "APPROVED", False, 3))
+        status, r = self.put(body(confidence=0.4), key="k2", match="3")
+        self.assertEqual((status, r["code"]), (409, "HUMAN_DECISION_PRESENT"))
+        status, r = self.call("GET", f"/claims/{CLAIM}/decision", self.alice)
+        self.assertEqual((status, r["decision"], r["note"]), (200, "APPROVED", "looks fine"))
+
+    def test_decided_by_comes_from_the_key_not_the_body(self):
+        self.assertEqual(self.decide(decided_by="someone-else")[0], 422)  # unknown field
+        self.assertEqual(self.decide(who=self.lead)[1]["decided_by"], "lead")
+
+    def test_same_decision_replays_a_different_one_conflicts(self):
+        first = self.decide()[1]
+        again = self.decide()[1]
+        self.assertEqual((again["replayed"], again["claim_version"]), (True, first["claim_version"]))
+        self.assertEqual(self.version(), 2)  # not bumped twice
+        status, r = self.decide("DENIED")
+        self.assertEqual((status, r["code"]), (409, "DECISION_ALREADY_RECORDED"))
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/decision", self.alice)[1]["decision"], "APPROVED")
+
+    def test_scope_auth_and_validation(self):
+        self.assertEqual(self.decide(who=self.bob)[0], 403)
+        self.assertEqual(self.decide(claim="CLM-NOPE", who=self.lead)[0], 404)
+        for bad in ("MAYBE", "approved", None):
+            self.assertEqual(self.call("PUT", f"/claims/{CLAIM}/decision", self.alice, {"decision": bad})[0], 422, bad)
+        self.assertEqual(self.decide(note="x" * 2001)[0], 422)
+        self.assertEqual(self.call("PUT", f"/claims/{CLAIM}/decision", self.alice, raw=b"{no")[1]["code"], "INVALID_JSON")
+        self.assertNotIn(CLAIM, self.srv.store.human_decisions)
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/decision", self.alice)[0], 404)
+
+    def test_decision_survives_a_restart(self):
+        self.decide()
+        self.stop()
+        self.start(Path(self.tmp.name))
+        self.assertEqual(self.version(), 2)
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/decision", self.alice)[1]["decided_by"], "alice")
+        self.assertEqual(self.put()[1]["code"], "HUMAN_DECISION_PRESENT")
+
+
 class StoreTest(unittest.TestCase):
     def test_a_failed_persist_changes_nothing_and_is_retryable(self):
         with tempfile.TemporaryDirectory() as t:

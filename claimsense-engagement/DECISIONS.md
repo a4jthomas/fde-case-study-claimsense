@@ -2,6 +2,14 @@
 
 Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 
+## 2026-12-06 - Humans decide through their own endpoint; the agent shares the seat key for now
+- **Decision:** `PUT /claims/{id}/decision` lets a person record APPROVED, DENIED or REFERRED. The first decision wins, `decided_by` comes from the key, and once one exists the agent's write is refused (`HUMAN_DECISION_PRESENT`).
+- **Why:** The "never overwrite a human" rule needs a real way to create a human decision, or it can only be shown in code. Deriving `decided_by` from the key keeps the audit trail honest.
+- **Alternatives considered:** Last decision wins (rejected: a second click could silently reverse a denial). Accept `decided_by` in the body (rejected: spoofable).
+- **Known gap:** the agent and people use the same adjuster seat keys, so the API cannot stop an agent key from deciding. The agent never calls it. A separate agent key kind is the fix.
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** The real claims system owns decisions, or before any production use
+
 ## 2026-12-06 - The write-back is idempotent by construction: replay before version, key includes the result
 - **Decision:** `PUT /claims/{id}/triage-result` takes an `Idempotency-Key` and `If-Match: <claim.version>`. The key is `sha256(claim_id : input_hash : rules_version : result_hash)`. The server checks for a replay before it checks the version, and re-enforces the citation rule (A1) itself. State is persisted before it is applied and replayed on start.
 - **Why:** A retry after a lost response must return the original answer, not a stale-version error, or a safe retry looks like a failure. Including `result_hash` means a live model that words the same facts differently is a new write, not a key conflict; excluding `trace_id` and the claim `version` means a re-run on unchanged facts is a replay. The server does not trust the agent to enforce A1.

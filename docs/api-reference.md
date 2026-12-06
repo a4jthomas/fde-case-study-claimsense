@@ -27,8 +27,21 @@ Scope is enforced in the API, not by the model.
 | `GET /policies/{policy_id}` | yes | one policy, if a claim of yours references it |
 | `GET /claims/{claim_id}/triage-result` | yes | the latest recorded result, or 404 |
 | `PUT /claims/{claim_id}/triage-result` | yes | records a result; see below |
+| `GET /claims/{claim_id}/decision` | yes | the human decision, or 404 |
+| `PUT /claims/{claim_id}/decision` | yes | a person records a decision; see below |
 
 Any other method or path returns 405.
+
+## The human decision: `PUT /claims/{claim_id}/decision`
+
+Body `{"decision": "APPROVED" | "DENIED" | "REFERRED", "note": "optional text"}`. Response `{claim_id, decided_by, decision, note, at, replayed, claim_version}`.
+
+- `decided_by` is the authenticated seat. A body field naming someone else is rejected (422).
+- First decision wins. The same decision again is a replay (`replayed: true`, nothing written). A different one is `409 DECISION_ALREADY_RECORDED`.
+- Once a decision exists, the agent's triage write is refused with `409 HUMAN_DECISION_PRESENT`. A decision also bumps the claim version.
+- Scope applies as for reads. Persisted in `state.jsonl` like the triage result.
+
+**Known limit:** the agent and a person both use adjuster seat keys, so the API cannot tell them apart. The agent never calls this endpoint, but nothing stops its key from doing so. Before production, give the agent its own key kind that cannot decide.
 
 ## The write: `PUT /claims/{claim_id}/triage-result`
 
@@ -55,7 +68,7 @@ Run it with `claimsense-agent run --claim CLM-2024-1800 --api --write`; run it t
 | 403 | the claim or policy exists but is not yours |
 | 404 | does not exist |
 | 405 | method not supported on that path |
-| 409 | `STALE_VERSION`, `HUMAN_DECISION_PRESENT`, `IDEMPOTENCY_KEY_REUSED` |
+| 409 | `STALE_VERSION`, `HUMAN_DECISION_PRESENT`, `IDEMPOTENCY_KEY_REUSED`, `DECISION_ALREADY_RECORDED` |
 | 422 | invalid headers or body (`IDEMPOTENCY_KEY_REQUIRED`, `IF_MATCH_REQUIRED`, `INVALID_JSON`, `INVALID_BODY`) |
 | 503 | `STORE_UNAVAILABLE`, retryable |
 

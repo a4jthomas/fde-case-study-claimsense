@@ -114,20 +114,39 @@ class Store:
             }
         elif rec["type"] == "human_decision":
             self.human_decisions[cid] = rec["decision"]
+            if "claim_version" in rec:  # older state logs carry no version
+                self.claims[cid]["version"] = rec["claim_version"]
 
     def _prune(self, now: float) -> None:
         for k in [k for k, v in self._idem.items() if now - v["at"] > self._ttl]:
             del self._idem[k]
 
     # -- human decisions (the claims system owns these; this is the hook) --
-    def record_human_decision(self, claim_id: str, decided_by: str, decision: str) -> None:
+    def record_human_decision(self, claim_id: str, decided_by: str, decision: str, note: str = "") -> dict[str, Any]:
+        """A person's decision. First one wins; repeating it is a replay; a different one is a conflict.
+
+        Natural idempotency: the same decision twice changes nothing, so no key is needed.
+        Persist first, apply second, like the triage write. Bumps the claim version, so an
+        agent holding an older version is refused as well as by HUMAN_DECISION_PRESENT.
+        """
         with self._lock:
+            existing = self.human_decisions.get(claim_id)
+            if existing is not None:
+                if existing["decision"] == decision:
+                    return {"claim_id": claim_id, **existing, "replayed": True, "claim_version": self.claims[claim_id]["version"]}
+                raise WriteError(409, "DECISION_ALREADY_RECORDED",
+                                 f"{existing['decided_by']} already recorded {existing['decision']} on this claim")
+            version = self.claims[claim_id]["version"] + 1
             rec = {
-                "type": "human_decision", "claim_id": claim_id,
-                "decision": {"decided_by": decided_by, "decision": decision, "at": _iso(self._clock())},
+                "type": "human_decision", "claim_id": claim_id, "claim_version": version,
+                "decision": {"decided_by": decided_by, "decision": decision, "note": note, "at": _iso(self._clock())},
             }
-            self._persist(rec)
+            try:
+                self._persist(rec)
+            except OSError as e:
+                raise WriteError(503, "STORE_UNAVAILABLE", f"could not persist the decision: {e}", retryable=True) from e
             self._apply(rec)
+            return {"claim_id": claim_id, **rec["decision"], "replayed": False, "claim_version": version}
 
     def latest_result(self, claim_id: str) -> dict[str, Any] | None:
         with self._lock:
