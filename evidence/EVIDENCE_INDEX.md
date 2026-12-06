@@ -12,5 +12,6 @@ Real output captured by running the commands below on 2026-11-19 (Python 3.14, W
 | `06-tests.txt` | `python -m unittest discover` in `agent/` and `platform/api/` | 18 + 11 tests, all OK |
 | `07-rbac-two-adjusters.txt` | `python labs/rbac_demo.py` | same claim: alice 200, bob 403, audit log |
 | `08-routing-table-all-claims.txt` | pipeline over all 20 claims | category, coverage, queue and payable for every claim |
+| `09-criteria-report.txt` | `python agent/tools/report.py --out evidence/09-criteria-report.txt` | A1 to A6 measured: 532 claims, 372 out-of-scope attempts, a lost-response retry storm. All pass; mock brain only |
 
 What is **not** evidenced: the `make` targets (no GNU make on this machine), the Postgres path (no Docker), any LLM brain (none built).

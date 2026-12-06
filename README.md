@@ -59,6 +59,7 @@ evidence/     real captured output of the runs above
 | `make agent CLAIM=CLM-2024-1873` | triage one claim, full trace |
 | `make tripwire` | show the output guardrail blocking an uncited payment statement |
 | `make eval` / `make smoke` | golden gate / 20 real claims only |
+| `make report` | measure success criteria A1 to A6 and print one table (see `agent/tools/report.py`) |
 | `make test` | all unit tests |
 | `make keys` | mint demo API keys (alice, bob, lead); shown once |
 | `make api` | serve the REST API on :3200 |
