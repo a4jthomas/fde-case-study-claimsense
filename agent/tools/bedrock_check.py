@@ -42,8 +42,28 @@ def load_aws_env() -> None:
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
+def credential_warnings() -> list[str]:
+    """Obvious mistakes in how credentials are set, found without printing any value."""
+    out = []
+    if os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
+        if not os.environ["AWS_BEARER_TOKEN_BEDROCK"].startswith("ABSK"):
+            out.append("AWS_BEARER_TOKEN_BEDROCK should be the single Bedrock API key string, which starts with ABSK.")
+        return out
+    kid, sec = os.environ.get("AWS_ACCESS_KEY_ID", ""), os.environ.get("AWS_SECRET_ACCESS_KEY", "")
+    if kid and not (len(kid) == 20 and kid[:4] in ("AKIA", "ASIA")):
+        out.append(f"AWS_ACCESS_KEY_ID is {len(kid)} characters and starts '{kid[:4]}'; an IAM access key id is 20 characters starting AKIA or ASIA."
+                   " If this is a Bedrock API key, put the whole key in AWS_BEARER_TOKEN_BEDROCK instead.")
+    if sec and len(sec) != 40:
+        out.append(f"AWS_SECRET_ACCESS_KEY is {len(sec)} characters; an IAM secret key is 40.")
+    if kid.startswith("ASIA") and not os.environ.get("AWS_SESSION_TOKEN"):
+        out.append("This looks like a temporary key (ASIA...) but AWS_SESSION_TOKEN is not set.")
+    return out
+
+
 def main() -> int:
     load_aws_env()
+    for w in credential_warnings():
+        print("CHECK CREDENTIALS: " + w)
     model = os.environ.setdefault("CLAIMSENSE_BEDROCK_MODEL", DEFAULT_MODEL)
     region = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
     print(f"model={model}  region={region}")
@@ -63,9 +83,15 @@ def main() -> int:
             inferenceConfig={"maxTokens": 10},
         )
     except Exception as e:  # noqa: BLE001
-        name = type(e).__name__
+        err = getattr(e, "response", {}).get("Error", {})
+        name = err.get("Code") or type(e).__name__
+        msg = err.get("Message", "")
         print(f"NOT REACHABLE: {name}")
-        if name == "AccessDeniedException":
+        if name in ("UnrecognizedClientException", "InvalidSignatureException", "ExpiredTokenException") or "API Key" in msg or "Authentication failed" in msg:
+            print("AWS rejected the credentials themselves (not a permissions problem): they are invalid, expired, revoked, or in the wrong field.\n"
+                  "Fix aws.env, then rerun. Valid forms: an IAM user's AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY (+ AWS_SESSION_TOKEN if temporary),\n"
+                  "or one Bedrock API key in AWS_BEARER_TOKEN_BEDROCK (the whole string, starting ABSK).")
+        elif name == "AccessDeniedException":
             print("This identity may not invoke the model. Ask for this IAM permission, then rerun:\n" + POLICY)
         else:
             print("Check the region, the model id (CLAIMSENSE_BEDROCK_MODEL) and that model access is enabled in Bedrock.")
