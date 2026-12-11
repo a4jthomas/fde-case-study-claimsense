@@ -21,7 +21,7 @@ $webUrl = "http://localhost:3100"
 
 function Stop-Stack {
   if (Test-Path $pidf) {
-    foreach ($p in Get-Content $pidf) { if ($p) { & taskkill /T /F /PID $p *> $null } }
+    foreach ($p in Get-Content $pidf) { if ($p) { & cmd /c "taskkill /T /F /PID $p >nul 2>&1" } }
     Remove-Item $pidf -Force
   }
 }
@@ -133,10 +133,17 @@ if ($total -ne 20) { throw "Expected 20 claims triaged, got $total" }
 if (-not (Test-Path "$root\platform\web\node_modules")) {
   Push-Location "$root\platform\web"; npm install --no-audit --no-fund; Pop-Location
 }
+# Production build, not `next dev`: the dev server compiles pages on demand and can reload the browser
+# mid-sign-in ("Failed to fetch"), and it shows a dev-only banner.
+Write-Host "  building the console..."
+Push-Location "$root\platform\web"
+npm run build *> "$run\web-build.log"
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Console build failed. See $run\web-build.log" }
+Pop-Location
 $env:CLAIMSENSE_API_URL = $apiUrl
 $env:CLAIMSENSE_ALLOW_PREFILL = "1"
 $web = Start-Process npm.cmd -PassThru -WindowStyle Hidden -WorkingDirectory "$root\platform\web" `
-  -RedirectStandardOutput "$run\web.log" -RedirectStandardError "$run\web.err.log" -ArgumentList "run", "dev"
+  -RedirectStandardOutput "$run\web.log" -RedirectStandardError "$run\web.err.log" -ArgumentList "run", "start"
 $pids += $web.Id
 $pids | Set-Content $pidf
 Wait-Url "$webUrl/login" "The console"

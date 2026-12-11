@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File .un-all.ps1 -Stop
 
 Notes:
 
-- It uses the non-Docker route (Option B below) and the offline mock brain, so it needs only Python and Node. State lives in `.run/` (git-ignored) and is rebuilt on every launch, so the keys change each time. Logs are in `.run/`.
+- It uses the non-Docker route (Option B below), builds the console for production (about 30 seconds extra; avoids the dev server's on-demand compiling) and uses the offline mock brain, so it needs only Python and Node. State lives in `.run/` (git-ignored) and is rebuilt on every launch, so the keys change each time. Logs are in `.run/`.
 - To triage all 20 claims it mints one agent key per adjuster (alice, bob, carol, david, eve). The manual steps below use the demo keys, which cover only 9.
 - The key prefill (`/login?key=...`) only works because the script sets `CLAIMSENSE_ALLOW_PREFILL=1`; it is off otherwise. The key appears in the browser URL and history, which is fine for a local demo.
 - Ports 3100 and 3200 must be free.
