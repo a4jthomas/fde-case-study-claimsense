@@ -19,3 +19,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 claimsense-engagement/milestone/tools/diagram.png
+
+# demo launcher state
+.run/

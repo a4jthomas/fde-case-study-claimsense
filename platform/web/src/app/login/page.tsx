@@ -7,8 +7,10 @@ const MESSAGES: Record<string, string> = {
   API_UNREACHABLE: "Cannot reach the ClaimSense API. Is it running on port 3200?",
 };
 
-export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
+export default function LoginPage({ searchParams }: { searchParams: { error?: string; key?: string } }) {
   const error = searchParams.error ? MESSAGES[searchParams.error] ?? `Sign-in failed (${searchParams.error}).` : null;
+  // Demo launcher only: run-all.ps1 sets CLAIMSENSE_ALLOW_PREFILL=1 so ?key= fills the field. Off by default.
+  const prefill = process.env.CLAIMSENSE_ALLOW_PREFILL === "1" ? searchParams.key : undefined;
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <form action={login} className="w-full max-w-sm rounded-xl bg-white p-8 shadow-card ring-1 ring-cs-line">
@@ -25,6 +27,7 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
           type="password"
           autoComplete="off"
           autoFocus
+          defaultValue={prefill}
           placeholder="clmsn_…"
           className="w-full rounded-md border border-cs-line px-3 py-2 font-mono text-sm outline-none focus:border-cs focus:ring-2 focus:ring-cs/20"
         />

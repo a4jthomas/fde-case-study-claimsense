@@ -16,6 +16,31 @@ All commands are run from the repository root unless a `cd` says otherwise.
 
 ---
 
+## Quick start: one command
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1
+```
+
+This runs all five test steps in order (it stops at the first failure), then starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. It takes about three to four minutes the first time, mostly the browser tests.
+
+| Variant | What it does |
+|---|---|
+| `... -File .\run-all.ps1 -SkipE2E` | skips the browser tests (the slowest step) |
+| `... -File .\run-all.ps1 -SkipTests` | launches only, no tests |
+| `... -File .\run-all.ps1 -Stop` | stops the API and console it started |
+
+Notes:
+
+- It uses the non-Docker route (Option B below) and the offline mock brain, so it needs only Python and Node. State lives in `.run/` (git-ignored) and is rebuilt on every launch, so the keys change each time. Logs are in `.run/`.
+- To triage all 20 claims it mints one agent key per adjuster (alice, bob, carol, david, eve). The manual steps below use the demo keys, which cover only 9.
+- The key prefill (`/login?key=...`) only works because the script sets `CLAIMSENSE_ALLOW_PREFILL=1`; it is off otherwise. The key appears in the browser URL and history, which is fine for a local demo.
+- Ports 3100 and 3200 must be free.
+
+Prefer to do it by hand, or want to see each step? The original manual instructions follow.
+
+---
+
 ## Part 1. Run the tests
 
 Run them in this order. Each one says what a pass looks like.
