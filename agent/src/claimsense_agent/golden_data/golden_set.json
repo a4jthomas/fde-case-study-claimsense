@@ -392,7 +392,7 @@
         "category": "COLLISION",
         "coverage_verdict": "NOT_COVERED",
         "total_loss": false,
-        "queue": "COVERAGE_REVIEW",
+        "queue": "AUTO_APPROVE",
         "payable_usd": null
       }
     },
