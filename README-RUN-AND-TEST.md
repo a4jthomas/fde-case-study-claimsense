@@ -24,11 +24,25 @@ powershell -ExecutionPolicy Bypass -File .\run-all.ps1
 
 This runs all five test steps in order (it stops at the first failure), then starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. It takes about three to four minutes the first time, mostly the browser tests.
 
-| Variant | What it does |
-|---|---|
-| `... -File .\run-all.ps1 -SkipE2E` | skips the browser tests (the slowest step) |
-| `... -File .\run-all.ps1 -SkipTests` | launches only, no tests |
-| `... -File .\run-all.ps1 -Stop` | stops the API and console it started |
+Variants (each block has a copy button on GitHub and in most editors):
+
+Skip the browser tests, the slowest step:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .un-all.ps1 -SkipE2E
+```
+
+Launch only, no tests:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .un-all.ps1 -SkipTests
+```
+
+Stop the API and console it started:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .un-all.ps1 -Stop
+```
 
 Notes:
 
