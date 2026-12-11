@@ -24,7 +24,12 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
         <input
           id="key"
           name="key"
-          type="password"
+          type="text"
+          spellCheck={false}
+          autoCapitalize="off"
+          data-lpignore="true"
+          data-1p-ignore="true"
+          style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
           autoComplete="off"
           autoFocus
           defaultValue={prefill}
