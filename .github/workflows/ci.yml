@@ -1,4 +1,6 @@
 # Every push and pull request must keep the success criteria (A1 to A6) true.
+# The `images` job needs both test jobs, so a failing evaluation gate stops it: nothing is pushed.
+# Images are pushed to ghcr.io only on a push to main; pull requests build and smoke-test them without pushing.
 # Offline and deterministic: mock brain, no AWS, no secrets. The live Bedrock check is deliberately NOT here
 # (it needs credentials and costs money); run `make brain-check` by hand.
 name: CI
@@ -85,3 +87,86 @@ jobs:
           name: playwright-traces
           path: platform/web/test-results/
           retention-days: 7
+
+  images:
+    name: Images (build, start the stack, push to ghcr.io)
+    # A failing golden gate, unit test or browser test fails its job, and `needs` then skips this one.
+    needs: [python, console]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # only used to push to ghcr.io, and only on main
+    env:
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      # Load the images into the local daemon under the names docker-compose.yml expects.
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          load: true
+          tags: claimsense-api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build the console image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/web.Dockerfile
+          load: true
+          tags: claimsense-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Start the stack with one command
+        run: docker compose up -d --no-build
+
+      - name: Smoke test the running stack
+        run: |
+          set -euo pipefail
+          code() { curl -s -o /dev/null -w '%{http_code}' "$1" || true; }
+          for i in $(seq 1 45); do
+            [ "$(code http://127.0.0.1:3200/api/v1/claims)" = 401 ] && [ "$(code http://127.0.0.1:3100/login)" = 200 ] && break
+            sleep 2
+          done
+          test "$(code http://127.0.0.1:3200/api/v1/claims)" = 401 || { echo "API did not answer 401 without a key"; exit 1; }
+          test "$(code http://127.0.0.1:3100/login)" = 200 || { echo "console login page did not answer 200"; exit 1; }
+          KEY=$(docker compose logs api | grep -o 'CLAIMSENSE_API_KEY_ALICE=[^ ]*' | head -1 | cut -d= -f2)
+          test -n "$KEY" || { echo "no demo key in the api log"; exit 1; }
+          N=$(curl -fsS -H "Authorization: Bearer $KEY" http://127.0.0.1:3200/api/v1/claims | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["claims"]))')
+          test "$N" = 20 || { echo "expected 20 claims through the API, got $N"; exit 1; }
+          echo "stack is up: API answers 401 without a key and lists $N claims with one; console login page answers 200"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+      - name: Log in to ghcr.io
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Push the exact images that were just smoke-tested (not a rebuild).
+      - name: Push images to ghcr.io
+        if: env.PUSH == 'true'
+        run: |
+          set -euo pipefail
+          REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for name in api web; do
+            for tag in "${GITHUB_SHA}" latest; do
+              docker tag "claimsense-${name}:latest" "${REPO}/${name}:${tag}"
+              docker push "${REPO}/${name}:${tag}"
+            done
+          done
