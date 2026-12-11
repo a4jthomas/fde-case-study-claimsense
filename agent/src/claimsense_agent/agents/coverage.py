@@ -41,6 +41,14 @@ class CoverageDecision:
     # The policy clauses retrieved for this claim, as (clause id, title). Every clause id
     # the statement cites is one of these; the statement never cites a clause that was not retrieved.
     clauses: list[tuple[str, str]] = field(default_factory=list)
+    # Who produced the verdict. "deterministic": code only, no model involved. "model": a live model
+    # judged the claim from the retrieved clauses, and the judgment passed every check (it agrees with
+    # the rule check and cites only retrieved clauses). "fallback": a model was asked but failed, was
+    # rejected, or disagreed with the rule check, so the deterministic verdict stands and a human is routed.
+    verdict_source: str = "deterministic"
+    model_verdict: str = ""  # what the model said, kept even when it was rejected
+    model_rationale: str = ""
+    model_clause_ids: list[str] = field(default_factory=list)
 
 
 def _retrieval_query(
@@ -59,6 +67,34 @@ def _retrieval_query(
     if triage.total_loss:
         parts.append("total loss paid on actual cash value")
     return " ".join(parts)
+
+
+def _join(existing: str, note: str) -> str:
+    return f"{existing}; {note}" if existing else note
+
+
+def _judge_facts(claim: dict[str, Any], policy: dict[str, Any] | None, triage: TriageResult, retrieved: list) -> dict[str, Any]:
+    """What the model is shown: structured facts and clause text. No free text, and no rule-check answer."""
+    return {
+        "claim": {
+            "incident_type": claim["incident_type"],
+            "coverage_category": triage.category,
+            "incident_date": claim["incident_date"],
+            "vehicle_vin": claim["vehicle_vin"],
+        },
+        "policy": None
+        if policy is None
+        else {
+            "status": policy["policy_status"],
+            "period_start": policy["policy_start"],
+            "period_end": policy["policy_end"],
+            "vehicle_vin": policy["vehicle_vin"],
+            "coverage_type": policy["coverage_type"],
+            "collision_coverage": bool(policy["collision_coverage"]),
+            "comprehensive_coverage": bool(policy["comprehensive_coverage"]),
+        },
+        "clauses": [{"id": c.id, "title": c.title, "text": c.text} for c in retrieved],
+    }
 
 
 def _check(claim: dict[str, Any], policy: dict[str, Any] | None, category: str) -> tuple[str, list[str]]:
@@ -125,11 +161,41 @@ def run(
     clause_note = f" Policy clauses retrieved: {', '.join(clause_ids)}." if clause_ids else ""
     statement += clause_note
 
+    # Optional model judgment. The model decides coverage independently from structured facts and the
+    # retrieved clauses (never from free text, and it is not shown the rule check's answer). Code stays
+    # authoritative: the judgment is used only if it agrees with the rule check and cites clauses that
+    # were retrieved. Anything else keeps the deterministic verdict and routes the claim to a human.
+    model_degraded = ""
+    verdict_source = "deterministic"
+    model_verdict = model_rationale = ""
+    model_clause_ids: list[str] = []
+    if brain is not None and brain.live and not demo_tripwire and hasattr(brain, "judge"):
+        verdict_source = "fallback"
+        try:
+            judgment = brain.judge(_judge_facts(claim, policy, triage, retrieved))
+            model_verdict, model_rationale = judgment["verdict"], judgment["rationale"]
+            model_clause_ids = list(judgment["cited_clause_ids"])
+            if model_verdict not in (COVERED, NOT_COVERED, UNDETERMINED):
+                problem = f"model verdict '{model_verdict}' is not a valid verdict"
+            elif not model_clause_ids:
+                problem = "model cited no policy clause"
+            elif ungrounded := [i for i in model_clause_ids if i not in clause_ids]:
+                problem = "model cited clauses that were not retrieved: " + ", ".join(ungrounded)
+            elif model_verdict != verdict:
+                problem = f"model verdict {model_verdict} disagrees with the rule check {verdict}"
+            else:
+                problem = ""
+            if problem:
+                model_degraded = f"model judgment rejected: {problem}"
+            else:
+                verdict_source = "model"
+        except BrainError as e:
+            model_degraded = f"model unavailable: {e}"
+
     # Optional model rewording. Code has already fixed the verdict, amounts and
     # citation; the brain may only change the wording, and the output guardrail
     # below still checks whatever it returns. demo_tripwire bypasses the brain so
     # the tripwire demo stays deterministic.
-    model_degraded = ""
     source = "template"
     if brain is not None and brain.live and not demo_tripwire:
         facts = {
@@ -151,14 +217,14 @@ def run(
             if invented and not bad:
                 bad = "draft cites clauses that were not retrieved: " + ", ".join(invented)
             if bad:
-                model_degraded = f"model draft rejected: {bad}"
+                model_degraded = _join(model_degraded, f"model draft rejected: {bad}")
                 source = "fallback"
             else:
                 # The model's wording is used, but the clause citation is not optional.
                 statement = drafted if clause_ids_in(drafted) or not clause_ids else drafted + clause_note
                 source = "model"
         except BrainError as e:
-            model_degraded = f"model unavailable: {e}"
+            model_degraded = _join(model_degraded, f"model unavailable: {e}")
             source = "fallback"
 
     tw = check_payment_citation(statement, policy)
@@ -184,4 +250,8 @@ def run(
         model_degraded=model_degraded,
         recommendation_source=source,
         clauses=[] if blocked else [(c.id, c.title) for c in retrieved],
+        verdict_source=verdict_source,
+        model_verdict=model_verdict,
+        model_rationale=model_rationale,
+        model_clause_ids=model_clause_ids,
     )

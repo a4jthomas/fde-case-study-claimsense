@@ -17,7 +17,8 @@ Boundary rules (see claimsense-engagement/milestone/02-architecture.md):
 
 ``MockBrain`` is the default, needs no key and no network. ``BedrockBrain`` calls
 Amazon Bedrock through the Converse API; the client is injectable so it can be
-tested without AWS.
+tested without AWS. ``OpenAIAgentsBrain`` (``sdk_agents.py``) runs the same tasks as
+OpenAI Agents SDK agents with strict typed outputs, and also *judges* coverage.
 """
 from __future__ import annotations
 
@@ -72,8 +73,9 @@ class MockBrain:
 
 
 def _mask(msg: str) -> str:
-    """Keep account ids and ARNs out of traces."""
-    return re.sub(r"arn:aws[\w-]*:[\w-]*:[\w-]*:\d*:[^\s,;]*", "arn:<masked>", str(msg))[:200]
+    """Keep account ids, ARNs and API keys out of traces."""
+    out = re.sub(r"arn:aws[\w-]*:[\w-]*:[\w-]*:\d*:[^\s,;]*", "arn:<masked>", str(msg))
+    return re.sub(r"\bsk-[A-Za-z0-9_*.\-]{4,}", "sk-<masked>", out)[:200]
 
 
 class BedrockBrain:
@@ -141,7 +143,11 @@ def make_brain(name: str | None = None, *, client: Any = None) -> Brain:
         return MockBrain()
     if name == "bedrock":
         return BedrockBrain(os.environ.get("CLAIMSENSE_BEDROCK_MODEL", ""), client=client)
-    raise BrainError(f"unknown brain '{name}' (use mock or bedrock)")
+    if name == "openai":
+        from .sdk_agents import OpenAIAgentsBrain  # imported here so the default install needs no SDK
+
+        return OpenAIAgentsBrain()
+    raise BrainError(f"unknown brain '{name}' (use mock, bedrock or openai)")
 
 
 _MONEY = re.compile(r"\$\s?([\d,]+(?:\.\d+)?)")

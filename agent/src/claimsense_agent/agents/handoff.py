@@ -91,6 +91,7 @@ def decide(
         "coverage_verdict": coverage.verdict,
         "recommendation": coverage.statement,
         "recommendation_source": coverage.recommendation_source,
+        "verdict_source": coverage.verdict_source,
         "payable_usd": coverage.payable_usd,
         "payment_status": "AUTO_APPROVED_WITHIN_AUTHORITY" if not route else "HELD_FOR_HUMAN_REVIEW",
         # The coverage citation, then every policy clause that was actually retrieved and relied on.
@@ -101,6 +102,13 @@ def decide(
         "pending_documents": evidence.pending,
         "confidence": confidence,
     }
+    if coverage.model_verdict:
+        # What the model judged, shown beside the verdict. Kept even when the judgment was rejected.
+        payload["model_judgment"] = {
+            "verdict": coverage.model_verdict,
+            "rationale": coverage.model_rationale,
+            "cited_clause_ids": coverage.model_clause_ids,
+        }
     if narrative:
         # Advisory text from a model, shown to the adjuster. Untrusted: never used in a decision.
         payload["narrative"] = narrative
