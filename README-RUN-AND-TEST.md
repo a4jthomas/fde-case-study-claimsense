@@ -38,6 +38,12 @@ Launch only, no tests:
 powershell -ExecutionPolicy Bypass -File .un-all.ps1 -SkipTests
 ```
 
+Run only the browser tests (step 5), no launch:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .un-all.ps1 -OnlyE2E
+```
+
 Stop the API and console it started:
 
 ```powershell

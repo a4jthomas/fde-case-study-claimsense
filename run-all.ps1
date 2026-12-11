@@ -4,13 +4,14 @@
       .\run-all.ps1               tests, then launch
       .\run-all.ps1 -SkipTests    launch only
       .\run-all.ps1 -SkipE2E      skip the browser tests (the slow step)
+      .\run-all.ps1 -OnlyE2E      run only the browser tests (step 5), no launch
       .\run-all.ps1 -Stop         stop the API and console started by this script
 
   If PowerShell blocks the script:  powershell -ExecutionPolicy Bypass -File .\run-all.ps1
   Needs Python 3.10+ and Node 18+. Uses the offline mock brain: no accounts or keys needed.
   State (keys, audit log, triage results) lives in .run/ (git-ignored) and is rebuilt on every launch.
 #>
-param([switch]$SkipTests, [switch]$SkipE2E, [switch]$Stop)
+param([switch]$SkipTests, [switch]$SkipE2E, [switch]$OnlyE2E, [switch]$Stop)
 
 $ErrorActionPreference = "Stop"
 $root   = $PSScriptRoot
@@ -43,6 +44,21 @@ function Wait-Url([string]$url, [string]$what) {
 }
 
 if ($Stop) { Stop-Stack; Write-Host "Stopped."; exit 0 }
+
+if ($OnlyE2E -and ($SkipE2E -or $SkipTests)) { throw "-OnlyE2E cannot be combined with -SkipE2E or -SkipTests." }
+
+# ---------------------------------------------------------------- browser tests only
+if ($OnlyE2E) {
+  Push-Location "$root\platform\web"
+  Step "Console browser tests" {
+    npm install --no-audit --no-fund
+    if ($LASTEXITCODE -eq 0) { npx playwright install chromium }
+    if ($LASTEXITCODE -eq 0) { npm run test:e2e }
+  }
+  Pop-Location
+  Write-Host "`nBrowser tests passed." -ForegroundColor Green
+  exit 0
+}
 
 # ---------------------------------------------------------------- tests, in order
 if (-not $SkipTests) {
