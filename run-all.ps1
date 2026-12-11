@@ -92,13 +92,14 @@ Write-Host "`n=== Launching ===" -ForegroundColor Cyan
 $env:PYTHONPATH = "$root\platform\api;$root\agent\src"
 $keys = @{}
 Push-Location "$root\platform\api"
-$seats = @(@("lead", "lead")) + (@("alice", "bob", "carol", "david", "eve") | ForEach-Object { , @($_, "agent") })
+$seats = @(,@("lead", "lead")) + (@("alice", "bob", "carol", "david", "eve") | ForEach-Object { , @($_, "agent") })
 foreach ($s in $seats) {
   $out = python -m claimsense_api.keys --adjuster $s[0] --role $s[1] --keys-file $keysFile | Out-String
   $keys["$($s[0]):$($s[1])"] = [regex]::Match($out, "=(clmsn_\S+)").Groups[1].Value
 }
 Pop-Location
 $leadKey = $keys["lead:lead"]
+if (-not $leadKey) { throw "Could not mint the LEAD key" }
 
 $pids = @()
 $api = Start-Process python -PassThru -WindowStyle Hidden -WorkingDirectory "$root\platform\api" `
