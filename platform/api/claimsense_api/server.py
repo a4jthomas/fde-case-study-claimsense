@@ -48,6 +48,9 @@ _audit_lock = threading.Lock()
 
 class ApiServer(ThreadingHTTPServer):
     daemon_threads = True
+    # The socketserver default backlog is 5, so a burst of concurrent clients (a retry storm) could have a
+    # connection reset before a handler thread picked it up.
+    request_queue_size = 128
 
     def __init__(self, addr, store: Store, keys: dict[str, dict[str, str]], audit_path: Path | None):
         super().__init__(addr, Handler)
