@@ -10,7 +10,7 @@ The project overview is in [README.md](README.md). This page is only about runni
 |---|---|---|
 | Python | 3.10 or newer (`python --version`) | the agent, the API, the tests |
 | Node.js | 20 or newer (`node --version`) | the console, the browser tests |
-| Docker Desktop | any recent version, **running** | the one-command launch (Part 2, option A). Optional. |
+| Docker Desktop | any recent version, **running** | launching with Docker (Part 2, options A and C). Optional. |
 
 All commands are run from the repository root unless a `cd` says otherwise.
 
@@ -85,7 +85,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 ## Part 2. Launch the console
 
-The console is the adjuster web UI. It talks only to the API, so you start both. Pick one option.
+The console is the adjuster web UI. It talks only to the API, so you start both. Pick one of three options.
 
 ### Option A. Docker, one command
 
@@ -175,6 +175,28 @@ foreach ($id in (python -m claimsense_agent list --api)) { python -m claimsense_
 ```
 
 Repeat with the `BOB_AGENT` key to triage Bob's claims. Recorded results are kept in `platform/api/state.jsonl` (git-ignored); delete that file to start over.
+
+### Option C. Prebuilt images from ghcr.io (no build)
+
+CI publishes both images to the GitHub Container Registry every time `main` changes. They are public, so no login is needed, and starting from them skips the build (the quickest start on a machine that only needs to run the console). You still need `docker-compose.yml`, so run this from the repository root. Docker Desktop must be running.
+
+```powershell
+$base = "ghcr.io/a4jthomas/fde-case-study-claimsense"
+docker pull "$base/api:latest"
+docker pull "$base/web:latest"
+
+# docker-compose.yml expects these two local names, so give the pulled images those names:
+docker tag "$base/api:latest" claimsense-api:latest
+docker tag "$base/web:latest" claimsense-web:latest
+
+docker compose up -d --no-build
+```
+
+Open <http://localhost:3100> and continue exactly as in option A: get the keys with `docker compose logs api`, fill the queue with the same triage snippet, and stop it the same way. (`--no-build` is what makes Docker use the pulled images; `docker compose up --build` would build from source instead and replace them.)
+
+- **Pin a version:** replace `latest` with a full commit SHA from `git log`, for example `$base/api:bd81a0791d64305a33d7c5aa4cc0b3e15a32bf9b`. Both images carry a tag per commit on `main`.
+- **Which images these are:** built by CI for `linux/amd64` (Intel and AMD). On Apple silicon Docker runs them under emulation, which works but is slower.
+- **If the pull says access denied:** the packages have been made private again. Log in with a GitHub personal access token that has the `read:packages` scope: `docker login ghcr.io -u <your GitHub username>`, and paste the token as the password.
 
 ### What to try in the console
 
