@@ -33,6 +33,10 @@ class CoverageDecision:
     # Set when a live brain failed or its draft was rejected and the templated
     # statement was used instead. The handoff routes such a claim to a human.
     model_degraded: str = ""
+    # Where the statement text came from: "model" (a live draft passed validation),
+    # "template" (deterministic text, no live brain was used) or "fallback" (a live
+    # brain was tried and failed or was rejected, so the template was used instead).
+    recommendation_source: str = "template"
 
 
 def _check(claim: dict[str, Any], policy: dict[str, Any] | None, category: str) -> tuple[str, list[str]]:
@@ -94,6 +98,7 @@ def run(
     # below still checks whatever it returns. demo_tripwire bypasses the brain so
     # the tripwire demo stays deterministic.
     model_degraded = ""
+    source = "template"
     if brain is not None and brain.live and not demo_tripwire:
         facts = {
             "verdict": verdict,
@@ -111,10 +116,13 @@ def run(
             bad = validate_draft(drafted, allowed)
             if bad:
                 model_degraded = f"model draft rejected: {bad}"
+                source = "fallback"
             else:
                 statement = drafted
+                source = "model"
         except BrainError as e:
             model_degraded = f"model unavailable: {e}"
+            source = "fallback"
 
     tw = check_payment_citation(statement, policy)
     blocked = tw.triggered
@@ -137,4 +145,5 @@ def run(
         tripwire_reason=tw.reason if blocked else "",
         tripwire=tw,
         model_degraded=model_degraded,
+        recommendation_source=source,
     )

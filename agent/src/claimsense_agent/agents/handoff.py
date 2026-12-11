@@ -90,6 +90,7 @@ def decide(
         "category": triage.category,
         "coverage_verdict": coverage.verdict,
         "recommendation": coverage.statement,
+        "recommendation_source": coverage.recommendation_source,
         "payable_usd": coverage.payable_usd,
         "payment_status": "AUTO_APPROVED_WITHIN_AUTHORITY" if not route else "HELD_FOR_HUMAN_REVIEW",
         "citations": [f"{p} §{c}" for p, c in coverage.cited],
