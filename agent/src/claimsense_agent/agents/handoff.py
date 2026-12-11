@@ -43,7 +43,7 @@ def decide(
         reasons = [f"fraud score {triage.fraud_score:.2f} >= {rules.SIU_FRAUD_SCORE:.2f}"] + [
             f for f in triage.fraud_flags if not f.startswith("fraud score")
         ]
-    elif coverage.verdict == NOT_COVERED:
+    elif coverage.computed_verdict == NOT_COVERED:
         queue = rules.QUEUE_COVERAGE
         reasons = ["recommended denial needs adjuster confirmation"] + coverage.reasons
     elif triage.injuries or triage.total_loss or est >= rules.SENIOR_ESTIMATE_USD:
@@ -61,7 +61,7 @@ def decide(
             reasons.append("free text quarantined as possible prompt injection")
         for note in model_degraded:
             reasons.append(note)
-        if coverage.verdict not in (COVERED, NOT_COVERED):
+        if coverage.computed_verdict not in (COVERED, NOT_COVERED):
             reasons.append("coverage could not be determined")
         if evidence.missing:
             reasons.append("missing documents: " + ", ".join(evidence.missing))
@@ -73,7 +73,7 @@ def decide(
             reasons.append(f"elevated fraud score {triage.fraud_score:.2f}")
         if est > rules.AUTO_APPROVE_MAX_ESTIMATE_USD:
             reasons.append(f"repair estimate ${est:,} > ${rules.AUTO_APPROVE_MAX_ESTIMATE_USD:,} auto-approve limit")
-        if coverage.verdict == COVERED and coverage.payable_usd == 0:
+        if coverage.computed_verdict == COVERED and coverage.payable_usd == 0:
             reasons.append("nothing payable after deductible; adjuster to confirm closure")
         queue = rules.QUEUE_ADJUSTER if reasons else rules.QUEUE_AUTO
 
@@ -89,6 +89,7 @@ def decide(
         "queue": queue,
         "category": triage.category,
         "coverage_verdict": coverage.verdict,
+        "rule_check_verdict": coverage.computed_verdict,
         "recommendation": coverage.statement,
         "recommendation_source": coverage.recommendation_source,
         "verdict_source": coverage.verdict_source,

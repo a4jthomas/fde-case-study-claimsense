@@ -32,9 +32,20 @@ Required documents: FNOL form and damage photos always; police report if filed; 
 
 Payable = estimate less deductible, or for a total loss ACV less deductible, floored at 0.
 
+**The four decision outcomes** (`coverage_verdict`):
+
+| Outcome | Meaning | Payable |
+|---|---|---|
+| `COVERED` | The rule check found the loss covered | The amount above |
+| `NOT_COVERED` | The rule check found a reason it is not covered; a human confirms the denial | none |
+| `UNDETERMINED` | The incident type maps to no coverage; an adjuster classifies it | none |
+| `BLOCKED` | The output guardrail withheld the statement (section 5). Not a judgment about the claim | none |
+
+`BLOCKED` is decided after the rule check, so the decision also carries `rule_check_verdict` (what the rules decided) and the router uses that, never `BLOCKED`, to pick the queue: a blocked denial still goes to `COVERAGE_REVIEW`, and anything else goes to `ADJUSTER_REVIEW`. A blocked decision has no payable amount, no deductible and no citations. The API refuses a `BLOCKED` result that carries an amount or is auto-approved. A model can return only the first three outcomes (its output schema allows nothing else). Every outcome also says who produced it: `verdict_source` is `deterministic`, `model` or `fallback` (see the OpenAI Agents SDK section below).
+
 ## 5. Output guardrail (`guardrail.py`)
 
-A statement that approves, pays or settles must carry `[policy POL-... §collision|comprehensive]`, naming this claim's policy and a coverage actually in force on it. Otherwise it is BLOCKED and routed to a human. Run `make tripwire` to see it fire.
+A statement that approves, pays or settles must carry `[policy POL-... §collision|comprehensive]`, naming this claim's policy and a coverage actually in force on it. Otherwise the decision's verdict becomes `BLOCKED` and the claim is routed to a human. Run `make tripwire` to see it fire.
 
 ## 6. Handoff (`agents/handoff.py`)
 

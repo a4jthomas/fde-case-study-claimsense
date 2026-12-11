@@ -176,6 +176,14 @@ class WriteTest(Base):
             self.assertEqual((status, r["code"]), (422, "INVALID_BODY"), bad["citations"])
         self.assertNotIn(CLAIM, self.srv.store.results)
 
+    def test_a_blocked_result_is_recorded_only_with_no_payable_and_never_auto_approved(self):
+        held = dict(queue="ADJUSTER_REVIEW", payment_status="HELD_FOR_HUMAN_REVIEW", citations=[], coverage_verdict="BLOCKED")
+        self.assertEqual(self.put(body(payable_usd=None, **held))[0], 200)
+        # a blocked statement may not carry an amount, and may not be auto-approved
+        status, r = self.put(body(payable_usd=2700, **held), key="k2", match=str(self.version()))
+        self.assertEqual((status, r["code"]), (422, "INVALID_BODY"))
+        self.assertEqual(self.put(body(coverage_verdict="BLOCKED", payable_usd=None), key="k3", match=str(self.version()))[0], 422)
+
     def test_queue_and_payment_status_must_agree(self):
         self.assertEqual(self.put(body(queue="ADJUSTER_REVIEW"))[0], 422)
         held = body(queue="ADJUSTER_REVIEW", payment_status="HELD_FOR_HUMAN_REVIEW", citations=[])

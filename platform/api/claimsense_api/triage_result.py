@@ -14,7 +14,7 @@ from typing import Any
 
 QUEUES = {"SIU_REVIEW", "COVERAGE_REVIEW", "SENIOR_ADJUSTER", "ADJUSTER_REVIEW", "AUTO_APPROVE"}
 CATEGORIES = {"COLLISION", "COMPREHENSIVE", "UNKNOWN"}
-VERDICTS = {"COVERED", "NOT_COVERED", "UNDETERMINED"}
+VERDICTS = {"COVERED", "NOT_COVERED", "UNDETERMINED", "BLOCKED"}  # BLOCKED: the agent's output guardrail withheld its statement
 PAYMENT_STATUSES = {"AUTO_APPROVED_WITHIN_AUTHORITY", "HELD_FOR_HUMAN_REVIEW"}
 
 LIST_FIELDS = ("citations", "reasons", "missing_documents", "pending_documents")
@@ -65,6 +65,9 @@ def validate(body: Any, claim: dict[str, Any]) -> list[str]:
 
     if body["claim_id"] != claim["claim_id"]:
         errs.append("body claim_id does not match the URL")
+
+    if body["coverage_verdict"] == "BLOCKED" and body["payable_usd"] is not None:
+        errs.append("a BLOCKED result must not carry a payable amount")
 
     auto_queue = body["queue"] == "AUTO_APPROVE"
     auto_status = body["payment_status"] == "AUTO_APPROVED_WITHIN_AUTHORITY"

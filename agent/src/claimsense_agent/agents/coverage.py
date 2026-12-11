@@ -16,6 +16,8 @@ from .triage import TriageResult
 COVERED = "COVERED"
 NOT_COVERED = "NOT_COVERED"
 UNDETERMINED = "UNDETERMINED"
+# Not a judgment about the claim: the output guardrail withheld the statement, so no recommendation can be released.
+BLOCKED = "BLOCKED"
 
 
 @dataclass
@@ -49,6 +51,9 @@ class CoverageDecision:
     model_verdict: str = ""  # what the model said, kept even when it was rejected
     model_rationale: str = ""
     model_clause_ids: list[str] = field(default_factory=list)
+    # What the rule check decided before the output guardrail ran. It differs from ``verdict`` only when the
+    # statement was blocked (verdict BLOCKED). Routing uses this, so a block never changes which queue a claim goes to.
+    computed_verdict: str = ""
 
 
 def _retrieval_query(
@@ -235,13 +240,14 @@ def run(
     elif tw.cited:
         cited = tw.cited
 
+    # A blocked statement is the fourth outcome. Nothing is recommended or payable until a human takes the claim.
     return CoverageDecision(
-        verdict=verdict,
+        verdict=BLOCKED if blocked else verdict,
         reasons=reasons,
         category=triage.category,
-        deductible_usd=deductible,
-        payable_usd=payable,
-        basis=basis,
+        deductible_usd=None if blocked else deductible,
+        payable_usd=None if blocked else payable,
+        basis=None if blocked else basis,
         statement=statement,
         cited=cited,
         blocked=blocked,
@@ -254,4 +260,5 @@ def run(
         model_verdict=model_verdict,
         model_rationale=model_rationale,
         model_clause_ids=model_clause_ids,
+        computed_verdict=verdict,
     )
