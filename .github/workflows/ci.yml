@@ -136,11 +136,11 @@ jobs:
           done
           test "$(code http://127.0.0.1:3200/api/v1/claims)" = 401 || { echo "API did not answer 401 without a key"; exit 1; }
           test "$(code http://127.0.0.1:3100/login)" = 200 || { echo "console login page did not answer 200"; exit 1; }
-          KEY=$(docker compose logs api | grep -o 'CLAIMSENSE_API_KEY_ALICE=[^ ]*' | head -1 | cut -d= -f2)
-          test -n "$KEY" || { echo "no demo key in the api log"; exit 1; }
+          KEY=$(docker compose logs api | grep -o 'CLAIMSENSE_API_KEY_LEAD=[^ ]*' | head -1 | cut -d= -f2)
+          test -n "$KEY" || { echo "no lead demo key in the api log"; exit 1; }
           N=$(curl -fsS -H "Authorization: Bearer $KEY" http://127.0.0.1:3200/api/v1/claims | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["claims"]))')
-          test "$N" = 20 || { echo "expected 20 claims through the API, got $N"; exit 1; }
-          echo "stack is up: API answers 401 without a key and lists $N claims with one; console login page answers 200"
+          test "$N" = 20 || { echo "expected the lead key to list all 20 claims, got $N"; exit 1; }
+          echo "stack is up: API answers 401 without a key and the lead key lists all $N claims; console login page answers 200"
 
       - name: Show container logs on failure
         if: failure()
