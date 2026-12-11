@@ -10,6 +10,7 @@ from typing import Any
 
 from ..brain import Brain, BrainError, validate_draft
 from ..guardrail import TripwireResult, check_payment_citation
+from ..retrieval import clause_ids_in, retrieve, ungrounded_ids
 from .triage import TriageResult
 
 COVERED = "COVERED"
@@ -37,6 +38,27 @@ class CoverageDecision:
     # "template" (deterministic text, no live brain was used) or "fallback" (a live
     # brain was tried and failed or was rejected, so the template was used instead).
     recommendation_source: str = "template"
+    # The policy clauses retrieved for this claim, as (clause id, title). Every clause id
+    # the statement cites is one of these; the statement never cites a clause that was not retrieved.
+    clauses: list[tuple[str, str]] = field(default_factory=list)
+
+
+def _retrieval_query(
+    claim: dict[str, Any], triage: TriageResult, verdict: str, reasons: list[str], policy_found: bool, payable: int | None
+) -> str:
+    """Words describing what has to be decided; retrieval returns the clauses that speak to them."""
+    parts = [triage.category.lower(), claim["incident_type"], *reasons]
+    if not policy_found:
+        parts.append("policy on file no policy matches the policy number")
+    if verdict == COVERED:
+        parts.append("deductible subtracted from the covered loss")
+        if payable == 0:
+            parts.append("nothing payable when the loss is within the deductible")
+    if verdict == UNDETERMINED:
+        parts.append("loss type not listed referred to an adjuster to classify")
+    if triage.total_loss:
+        parts.append("total loss paid on actual cash value")
+    return " ".join(parts)
 
 
 def _check(claim: dict[str, Any], policy: dict[str, Any] | None, category: str) -> tuple[str, list[str]]:
@@ -93,6 +115,16 @@ def run(
     else:
         statement = "Coverage cannot be determined: " + "; ".join(reasons) + ". Adjuster to classify."
 
+    # Ground the decision in the policy clauses actually retrieved for this claim. The
+    # tripwire demo keeps its deliberately uncited statement untouched.
+    retrieved = [] if demo_tripwire else retrieve(
+            _retrieval_query(claim, triage, verdict, reasons, policy is not None, payable),
+            category=triage.category if triage.category in ("COLLISION", "COMPREHENSIVE") else None,
+        )
+    clause_ids = [c.id for c in retrieved]
+    clause_note = f" Policy clauses retrieved: {', '.join(clause_ids)}." if clause_ids else ""
+    statement += clause_note
+
     # Optional model rewording. Code has already fixed the verdict, amounts and
     # citation; the brain may only change the wording, and the output guardrail
     # below still checks whatever it returns. demo_tripwire bypasses the brain so
@@ -109,16 +141,21 @@ def run(
             "deductible_usd": deductible,
             "citation": f"[policy {policy['policy_id']} §{cov}]" if verdict == COVERED else None,
             "template": statement,
+            "clauses": [{"id": c.id, "title": c.title, "text": c.text} for c in retrieved],
         }
         allowed = {a for a in (payable, deductible, claim["repair_estimate_usd"], claim["vehicle_acv_usd"]) if a is not None}
         try:
             drafted = brain.draft(facts)
             bad = validate_draft(drafted, allowed)
+            invented = ungrounded_ids(drafted, clause_ids)
+            if invented and not bad:
+                bad = "draft cites clauses that were not retrieved: " + ", ".join(invented)
             if bad:
                 model_degraded = f"model draft rejected: {bad}"
                 source = "fallback"
             else:
-                statement = drafted
+                # The model's wording is used, but the clause citation is not optional.
+                statement = drafted if clause_ids_in(drafted) or not clause_ids else drafted + clause_note
                 source = "model"
         except BrainError as e:
             model_degraded = f"model unavailable: {e}"
@@ -146,4 +183,5 @@ def run(
         tripwire=tw,
         model_degraded=model_degraded,
         recommendation_source=source,
+        clauses=[] if blocked else [(c.id, c.title) for c in retrieved],
     )

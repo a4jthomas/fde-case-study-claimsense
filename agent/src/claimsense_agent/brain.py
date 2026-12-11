@@ -127,6 +127,9 @@ class BedrockBrain:
         given = [f"Recommendation: {facts['template']}"]
         if facts.get("citation"):
             given.append(f"Citation token to copy verbatim: {facts['citation']}")
+        if facts.get("clauses"):
+            given.append("Policy clauses retrieved (cite only these identifiers, copied exactly):")
+            given.extend(f"- {c['id']}: {c['title']}" for c in facts["clauses"])
         out = self._converse(DRAFT_SYSTEM, "\n".join(given))
         return out[:MAX_DRAFT_CHARS]
 

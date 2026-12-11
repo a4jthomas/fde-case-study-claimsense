@@ -93,7 +93,9 @@ def decide(
         "recommendation_source": coverage.recommendation_source,
         "payable_usd": coverage.payable_usd,
         "payment_status": "AUTO_APPROVED_WITHIN_AUTHORITY" if not route else "HELD_FOR_HUMAN_REVIEW",
-        "citations": [f"{p} §{c}" for p, c in coverage.cited],
+        # The coverage citation, then every policy clause that was actually retrieved and relied on.
+        "citations": [f"{p} §{c}" for p, c in coverage.cited]
+        + [f"{claim['policy_id']} §{cid}" for cid, _title in coverage.clauses],
         "reasons": reasons,
         "missing_documents": evidence.missing,
         "pending_documents": evidence.pending,
