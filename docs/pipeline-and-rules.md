@@ -32,9 +32,20 @@ Required documents: FNOL form and damage photos always; police report if filed; 
 
 Payable = estimate less deductible, or for a total loss ACV less deductible, floored at 0.
 
+**The four decision outcomes** (`coverage_verdict`):
+
+| Outcome | Meaning | Payable |
+|---|---|---|
+| `COVERED` | The rule check found the loss covered | The amount above |
+| `NOT_COVERED` | The rule check found a reason it is not covered; a human confirms the denial | none |
+| `UNDETERMINED` | The incident type maps to no coverage; an adjuster classifies it | none |
+| `BLOCKED` | The output guardrail withheld the statement (section 5). Not a judgment about the claim | none |
+
+`BLOCKED` is decided after the rule check, so the decision also carries `rule_check_verdict` (what the rules decided) and the router uses that, never `BLOCKED`, to pick the queue: a blocked denial still goes to `COVERAGE_REVIEW`, and anything else goes to `ADJUSTER_REVIEW`. A blocked decision has no payable amount, no deductible and no citations. The API refuses a `BLOCKED` result that carries an amount or is auto-approved. A model can return only the first three outcomes (its output schema allows nothing else). Every outcome also says who produced it: `verdict_source` is `deterministic`, `model` or `fallback` (see the OpenAI Agents SDK section below).
+
 ## 5. Output guardrail (`guardrail.py`)
 
-A statement that approves, pays or settles must carry `[policy POL-... §collision|comprehensive]`, naming this claim's policy and a coverage actually in force on it. Otherwise it is BLOCKED and routed to a human. Run `make tripwire` to see it fire.
+A statement that approves, pays or settles must carry `[policy POL-... §collision|comprehensive]`, naming this claim's policy and a coverage actually in force on it. Otherwise the decision's verdict becomes `BLOCKED` and the claim is routed to a human. Run `make tripwire` to see it fire.
 
 ## 6. Handoff (`agents/handoff.py`)
 
@@ -59,7 +70,27 @@ The pipeline is code. A **brain** may do two advisory things and nothing else:
 
 `--brain mock` (default) is deterministic, offline and produces no narrative. `--brain bedrock` calls Amazon Bedrock through the Converse API; set `CLAIMSENSE_BEDROCK_MODEL`, install `boto3` (`pip install 'claimsense-agent[bedrock]'`) and provide AWS credentials (`aws.env`).
 
-Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`:
+### OpenAI Agents SDK brain (`--brain openai`)
+
+`agent/src/claimsense_agent/sdk_agents.py` runs the model tasks as three agents on the OpenAI Agents SDK, each with a strict typed output (a pydantic model run with `strict_json_schema=True`: no extra fields, every field required, verdict limited to three values):
+
+| SDK agent | Output type | Job |
+|---|---|---|
+| `CoverageJudge` | `CoverageJudgment` (verdict, cited clause ids, rationale) | Judge coverage from structured claim and policy facts and the retrieved clauses. It is not shown free text, amounts or the rule check's answer. |
+| `RecommendationWriter` | `RecommendationDraft` | Reword the recommendation, as with Bedrock. |
+| `ClaimSummarizer` | `ClaimNarrative` | Advisory narrative from sanitized free text. |
+
+Triage, evidence and the router stay deterministic code: they set amounts and queues, and boundary rule 1 below keeps a model out of them. Setup: `pip install 'claimsense-agent[openai]'`, then `OPENAI_API_KEY` and `CLAIMSENSE_OPENAI_MODEL` in the environment or the git-ignored `.env`. Tracing is disabled on every run, so nothing is uploaded to OpenAI except the model request itself. `python agent/tools/openai_check.py` pings the model and runs the golden gate live.
+
+**Model verdict versus deterministic fallback.** Every decision carries `verdict_source` (and `recommendation_source` for the wording):
+
+- `deterministic`: code only. No live model was involved (the mock brain).
+- `model`: the model judged the claim and the judgment passed every check: it agrees with the rule check, it names at least one clause, and every clause it names was actually retrieved.
+- `fallback`: a model was asked but failed, returned an invalid or ungrounded judgment, or **disagreed** with the rule check. The deterministic verdict stands, what the model said is kept in `model_judgment` for the reviewer, and the claim goes to a human queue.
+
+Code stays authoritative: the model's verdict can never turn a denial into a payment, and a disagreement is escalated, not averaged.
+
+Boundary rules, enforced in code and covered by `agent/tests/test_brain.py` and `agent/tests/test_openai_agents.py`:
 
 1. A model output never sets a queue, amount, status or scope.
 2. Quarantined fields are withheld from the model; the claim text is wrapped as untrusted data.

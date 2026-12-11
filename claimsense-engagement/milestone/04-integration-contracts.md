@@ -68,7 +68,7 @@ interface TriageResultInput {
   rules_version: string;                   // git sha or tag of rules.py
   queue: Queue;
   category: "COLLISION" | "COMPREHENSIVE" | "UNKNOWN";
-  coverage_verdict: "COVERED" | "NOT_COVERED" | "UNDETERMINED";
+  coverage_verdict: "COVERED" | "NOT_COVERED" | "UNDETERMINED" | "BLOCKED";  // BLOCKED: output guardrail withheld the statement; payable_usd must be null
   total_loss: boolean;
   payable_usd: number | null;
   payment_status: "AUTO_APPROVED_WITHIN_AUTHORITY" | "HELD_FOR_HUMAN_REVIEW";

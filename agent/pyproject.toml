@@ -12,6 +12,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 bedrock = ["boto3>=1.34"]
+openai = ["openai-agents>=0.27,<1"]
 
 [project.scripts]
 claimsense-agent = "claimsense_agent.cli:main"

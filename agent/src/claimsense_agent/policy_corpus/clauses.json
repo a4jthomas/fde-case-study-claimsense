@@ -1,0 +1,66 @@
+[
+  {
+    "id": "COLL-1",
+    "applies_to": "COLLISION",
+    "title": "Collision coverage: what is covered",
+    "text": "We pay for direct and accidental loss to the insured vehicle caused by collision with another vehicle or object, or by overturn, when the policy shows collision coverage. This includes parking lot collision, single-vehicle accident, t-bone, rear-end, side-swipe, rollover, backing, pileup, hit and run, pothole and underride loss."
+  },
+  {
+    "id": "COLL-2",
+    "applies_to": "COLLISION",
+    "title": "Collision coverage: not carried",
+    "text": "If the policy does not show collision coverage, a collision loss is not covered. A policy with comprehensive coverage only, or liability only, does not pay for collision damage to the insured vehicle."
+  },
+  {
+    "id": "COMP-1",
+    "applies_to": "COMPREHENSIVE",
+    "title": "Comprehensive coverage: what is covered",
+    "text": "We pay for direct and accidental loss to the insured vehicle that is not a collision, when the policy shows comprehensive coverage. This includes hail, flood, storm damage, vandalism, animal strike and theft recovery."
+  },
+  {
+    "id": "COMP-2",
+    "applies_to": "COMPREHENSIVE",
+    "title": "Comprehensive coverage: not carried",
+    "text": "If the policy does not show comprehensive coverage, hail, flood, storm, vandalism, animal strike and theft loss is not covered."
+  },
+  {
+    "id": "DED-1",
+    "title": "Deductible applies to each loss",
+    "text": "The deductible shown on the policy for the coverage that applies is subtracted once from the amount of each covered loss. The collision deductible applies to collision loss. The comprehensive deductible applies to comprehensive loss."
+  },
+  {
+    "id": "DED-2",
+    "title": "Nothing payable when the loss is within the deductible",
+    "text": "When the covered loss is equal to or less than the deductible, nothing is payable. The claim is closed after the adjuster confirms the amount."
+  },
+  {
+    "id": "TERM-1",
+    "title": "Policy period",
+    "text": "The loss must happen during the policy period shown on the policy. The first and last day of the period are both inside the period. A loss before the policy start date or after the policy end date is not covered."
+  },
+  {
+    "id": "TERM-2",
+    "title": "Policy status must be active",
+    "text": "Coverage applies only while the policy status is Active. A cancelled, lapsed or expired policy status means no coverage for a new loss."
+  },
+  {
+    "id": "VEH-1",
+    "title": "Insured vehicle",
+    "text": "Coverage applies only to the vehicle named on the policy. The vehicle identification number (VIN) on the claim must match the VIN on the policy. A claim for a different vehicle is not covered."
+  },
+  {
+    "id": "TOTL-1",
+    "title": "Total loss is paid on actual cash value",
+    "text": "When the repair cost is so high that the vehicle is a total loss, we pay the actual cash value (ACV) of the vehicle at the time of loss, less the deductible, instead of the repair cost."
+  },
+  {
+    "id": "UNK-1",
+    "title": "Losses that are not listed",
+    "text": "A loss type that is not listed under collision or comprehensive coverage cannot be decided from the policy wording alone. It is referred to an adjuster to classify and decide."
+  },
+  {
+    "id": "PLCY-1",
+    "title": "Policy on file",
+    "text": "A claim can be paid only under a policy on file. If no policy matches the policy number on the claim, there is no coverage to apply."
+  }
+]

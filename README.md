@@ -81,6 +81,8 @@ evidence/     real captured output of the runs above
 
 The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. The first run on GitHub (2026-12-06) passed all three jobs.
 
+The whole stack starts with one command: `docker compose up --build` (console on http://localhost:3100, API on http://localhost:3200/api/v1; demo API keys are printed in `docker compose logs api`). CI has an `images` job that needs both test jobs, so a failing evaluation gate, unit test or browser test stops it before anything is built for release. It builds the API and console images, starts the stack with `docker compose up`, smoke-tests it, and, only on a push to `main`, pushes the exact images it tested to `ghcr.io/<owner>/<repo>/api` and `/web`, tagged with the commit SHA and `latest`. Pull requests build and smoke-test the images without pushing.
+
 ## Honest status
 
 - **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 45 unit tests and the captured runs in [evidence/](evidence/).
