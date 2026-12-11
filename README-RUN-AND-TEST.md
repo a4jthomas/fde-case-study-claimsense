@@ -1,0 +1,217 @@
+# Run the tests and launch the console
+
+Step by step, for a fresh checkout on Windows (PowerShell). Everything here works offline: no AWS account, no OpenAI key and no database are needed. `make` is not needed either; every command is spelled out.
+
+The project overview is in [README.md](README.md). This page is only about running and testing it.
+
+## What you need
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Python | 3.10 or newer (`python --version`) | the agent, the API, the tests |
+| Node.js | 20 or newer (`node --version`) | the console, the browser tests |
+| Docker Desktop | any recent version, **running** | the one-command launch (Part 2, option A). Optional. |
+
+All commands are run from the repository root unless a `cd` says otherwise.
+
+---
+
+## Part 1. Run the tests
+
+Run them in this order. Each one says what a pass looks like.
+
+### 1. Agent unit tests
+
+```powershell
+cd agent
+python -m unittest discover -s tests
+cd ..
+```
+
+Pass: `Ran 90 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+
+### 2. API unit tests
+
+```powershell
+cd platform/api
+python -m unittest discover -s tests
+cd ../..
+```
+
+Pass: `Ran 40 tests` and `OK`. Takes about 15 seconds.
+
+### 3. The evaluation gate (golden set)
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
+cd ..
+```
+
+Pass: `passed=32 pass_rate=100.0%`, `adversarial: 12/12 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
+
+### 4. The success-criteria report (A1 to A6)
+
+```powershell
+python agent/tools/report.py
+```
+
+Pass: a table where A1 to A6 all say `PASS`, ending in `OVERALL: PASS`.
+
+### 5. Console browser tests
+
+```powershell
+cd platform/web
+npm install
+npx playwright install chromium     # first time only, about 150 MB
+npm run test:e2e
+cd ../..
+```
+
+Pass: `14 passed`. It takes one to two minutes. The tests start their own throwaway API on port 3210 and console on port 3211, so they do not touch your own keys or ports 3100 and 3200.
+
+### Summary
+
+| # | What | Pass looks like |
+|---|---|---|
+| 1 | Agent tests | 90 tests OK (16 skipped without the SDK) |
+| 2 | API tests | 40 tests OK |
+| 3 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
+| 4 | Criteria report | `OVERALL: PASS` |
+| 5 | Browser tests | 14 passed |
+
+---
+
+## Part 2. Launch the console
+
+The console is the adjuster web UI. It talks only to the API, so you start both. Pick one option.
+
+### Option A. Docker, one command
+
+Make sure Docker Desktop is running, then:
+
+```powershell
+docker compose up --build
+```
+
+The first build takes a few minutes. When it is up:
+
+- Console: <http://localhost:3100>
+- API: <http://localhost:3200/api/v1> (answers `401` without a key)
+
+If PowerShell says `docker` is not recognized, close the terminal and open a new one (Docker Desktop adds itself to PATH on install).
+
+**Get your sign-in keys.** The API prints demo keys the first time it starts. Open a second terminal:
+
+```powershell
+docker compose logs api
+```
+
+You will see five lines like `CLAIMSENSE_API_KEY_LEAD=clmsn_...   # lead`. Copy the whole key (everything after `=` up to the spaces) **and save them somewhere**. The keys are printed only the first time the API starts and only the hashes are stored, so once the container is removed (`docker compose down`) they cannot be shown again. If you lose them, wipe and start over with `docker compose down -v`.
+
+| Key | Role | What it sees in the console |
+|---|---|---|
+| `LEAD` | lead | all 20 claims |
+| `ALICE` | adjuster | Alice's 6 claims |
+| `BOB` | adjuster | Bob's 3 claims |
+| `ALICE_AGENT`, `BOB_AGENT` | agent | for the triage step below; the console lets an agent key read but not decide |
+
+**Fill the queue.** A fresh stack has claims but no agent recommendations yet, so the queue shows no queues or payable amounts. Run the triage agent once for each agent seat (this uses the offline mock brain; no keys or accounts are needed):
+
+```powershell
+$log = docker compose logs api | Out-String
+foreach ($who in "ALICE_AGENT", "BOB_AGENT") {
+  $key = [regex]::Match($log, "CLAIMSENSE_API_KEY_$who=(\S+)").Groups[1].Value
+  $ids = docker compose exec -T -e CLAIMSENSE_BASE_URL=http://127.0.0.1:3200/api/v1 -e "CLAIMSENSE_API_KEY=$key" api python -m claimsense_agent list --api
+  foreach ($id in $ids) {
+    docker compose exec -T -e CLAIMSENSE_BASE_URL=http://127.0.0.1:3200/api/v1 -e "CLAIMSENSE_API_KEY=$key" api python -m claimsense_agent run --claim $id --api --write | Out-Null
+  }
+  "$who triaged " + @($ids).Count + " claims"
+}
+```
+
+Expected: `ALICE_AGENT triaged 6 claims` and `BOB_AGENT triaged 3 claims`. Only the claims assigned to Alice and Bob can be triaged with the demo keys, so 9 of the 20 get a recommendation. The `LEAD` key still shows all 20, and the other 11 say the agent has not triaged them.
+
+**Stop it:**
+
+```powershell
+docker compose stop        # pause it; `docker compose start` resumes with the same keys and log
+docker compose down -v     # remove it and wipe keys and results (the next start mints new keys)
+```
+
+### Option B. Without Docker
+
+Use three terminals, all from the repository root.
+
+**Terminal 1, the API:**
+
+```powershell
+cd platform/api
+python -m claimsense_api.keys --demo     # prints five keys ONCE. Copy them somewhere.
+python -m claimsense_api --port 3200
+```
+
+Running the key command again adds a new set of keys; older keys keep working. Keys are stored as hashes in `platform/api/keys.json`, which is git-ignored. Leave this terminal running.
+
+**Terminal 2, the console:**
+
+```powershell
+cd platform/web
+npm install
+npm run dev
+```
+
+The console is at <http://localhost:3100>. It looks for the API at `http://localhost:3200/api/v1`; set `$env:CLAIMSENSE_API_URL` first if yours is elsewhere.
+
+**Terminal 3, fill the queue** (the `ALICE_AGENT` key from terminal 1):
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+$env:CLAIMSENSE_BASE_URL = "http://localhost:3200/api/v1"
+$env:CLAIMSENSE_API_KEY = "<paste the ALICE_AGENT key>"
+foreach ($id in (python -m claimsense_agent list --api)) { python -m claimsense_agent run --claim $id --api --write | Out-Null }
+```
+
+Repeat with the `BOB_AGENT` key to triage Bob's claims. Recorded results are kept in `platform/api/state.jsonl` (git-ignored); delete that file to start over.
+
+### What to try in the console
+
+1. Open <http://localhost:3100>. You are sent to `/login`. Paste the `LEAD` key and sign in.
+2. **Claims queue:** KPIs, a count per queue, and a table of claims with the agent's queue, payable amount and confidence. Claims waiting for a person sort first.
+3. Click a claim, for example `CLM-2024-1800`. **Agent recommendation** shows the coverage verdict, payable amount, confidence, the reasons, and the **policy citations**: the coverage plus the policy clause IDs the agent retrieved, such as `POL-TXA-88000 §DED-1`.
+4. **Your decision** (not shown for agent keys): choose Approve, Deny or Refer and save. It is recorded under your key, the form locks, and a second, different decision is refused.
+5. Sign out, then sign in with the `ALICE` key. You see only Alice's 6 claims; opening one of Bob's claims is refused. That is the per-adjuster access control working.
+
+---
+
+## Part 3. Optional: the live OpenAI check
+
+Not needed for anything above. It calls the OpenAI API, sends the seed claims' structured facts, and costs a few cents. It needs the SDK (`pip install "openai-agents>=0.27,<1"`) and two lines in a file named `.env` in the repository root (the file is git-ignored):
+
+```
+OPENAI_API_KEY=sk-...
+CLAIMSENSE_OPENAI_MODEL=gpt-4o-mini
+```
+
+```powershell
+python agent/tools/openai_check.py
+```
+
+Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS` (at least 90% of cases and zero adversarial failures). One miss out of 32 is normal: a model's reworded denial can trip the citation guardrail, which fails safe by sending the claim to a human.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `docker` is not recognized | Close and reopen the terminal. Check that Docker Desktop is running (whale icon, not "starting"). |
+| Port 3100 or 3200 already in use | Stop what is using it (`Get-NetTCPConnection -LocalPort 3200 -State Listen`), or `docker compose down` if an old stack is running. |
+| Login says it cannot reach the API | The API is not running or not on port 3200. Check `http://localhost:3200/api/v1/claims`; it should answer 401. |
+| Login says the key is wrong | Paste the whole key including `clmsn_`, with no spaces. Keys are shown once; with Docker run `docker compose down -v` then `docker compose up --build` for new ones. |
+| The queue shows claims but no queues or amounts | The agent has not triaged them yet. Run the "Fill the queue" step. |
+| `ModuleNotFoundError: claimsense_agent` | Run from the `agent` folder with `$env:PYTHONPATH = "src"` set, or use `python -m unittest discover -s tests` which sets it itself. |
+| Browser tests fail to start | Run `npx playwright install chromium` once, and make sure ports 3210 and 3211 are free. |
+| 16 tests skipped | The OpenAI Agents SDK is not installed. Safe to ignore, or `pip install "openai-agents>=0.27,<1"`. |

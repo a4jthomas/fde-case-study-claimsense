@@ -13,6 +13,8 @@ make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 
 Nothing above needs a database, an API key, an AWS account or the internet. Python 3.10+ and the standard library only.
 
+**Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) walks through running every test and launching the console, with Docker (`docker compose up --build`) or without.
+
 ## The data
 
 Three CSVs in [platform/db/seed/data/](platform/db/seed/data/) are the system inputs. They are used as given, not regenerated.
