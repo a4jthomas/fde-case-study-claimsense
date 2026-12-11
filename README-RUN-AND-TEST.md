@@ -1,67 +1,139 @@
 # Run the tests and launch the console
 
-Step by step, for a fresh checkout on Windows (PowerShell). Everything here works offline: no AWS account, no OpenAI key and no database are needed. `make` is not needed either; every command is spelled out.
+Everything you need to go from a laptop with nothing installed to a running ClaimSense console and a passing test suite. Written for Windows 10/11 and PowerShell. Everything here works offline once installed: no AWS account, no OpenAI key and no database are needed. `make` is not needed either; every command is spelled out. Each command block can be copied and pasted as it is.
 
 The project overview is in [README.md](README.md). This page is only about running and testing it.
 
-## What you need
+**Contents**
 
-| Tool | Version | Needed for |
-|---|---|---|
-| Python | 3.10 or newer (`python --version`) | the agent, the API, the tests |
-| Node.js | 20 or newer (`node --version`) | the console, the browser tests |
-| Docker Desktop | any recent version, **running** | launching with Docker (Part 2, options A and C). Optional. |
-
-All commands are run from the repository root unless a `cd` says otherwise.
+- [Part A. Set up a new laptop](#part-a-set-up-a-new-laptop) (install tools, get the code)
+- [Part B. One command: test everything and launch the console](#part-b-one-command-test-everything-and-launch-the-console)
+- [Part 1. Run the tests manually](#part-1-run-the-tests-manually) and [Part 2. Launch the console manually](#part-2-launch-the-console-manually)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
-## Quick start: one command
+## Part A. Set up a new laptop
+
+Skip any step for a tool you already have. All commands go in **Windows PowerShell** (press the Windows key, type `PowerShell`, press Enter). You do not need to be an administrator, but Windows may ask you to approve each install.
+
+### A1. Install the tools
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Git | any recent | downloading the code |
+| Python | 3.10 or newer | the agent, the API, the tests |
+| Node.js | 20 or newer (LTS) | the console, the browser tests |
+| Docker Desktop | any recent, **running** | **optional**: only for Part 2, options A and C |
+
+First check what you already have. A tool that is missing shows an error; that is fine:
+
+```powershell
+git --version
+python --version
+node --version
+npm --version
+```
+
+Install whatever is missing with `winget`, which is built into Windows 10 and 11:
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id Python.Python.3.12 -e --source winget
+winget install --id OpenJS.NodeJS.LTS -e --source winget
+```
+
+**Close PowerShell and open a new window** (the new tools are only found by a fresh window), then check again:
+
+```powershell
+git --version
+python --version
+node --version
+npm --version
+```
+
+You should see version numbers for all four, with Python 3.10 or newer and Node 20 or newer.
+
+- If `winget` is not recognized, install the three tools by hand instead: Git from <https://git-scm.com/download/win>, Python from <https://www.python.org/downloads/> (tick **Add python.exe to PATH** on the first screen) and Node.js LTS from <https://nodejs.org>.
+- If `python` opens the Microsoft Store or prints "Python was not found", open **Settings, Apps, Advanced app settings, App execution aliases** and turn off the two `python.exe` aliases, then open a new PowerShell window.
+- Docker Desktop is optional. Only if you want Part 2 option A or C: `winget install --id Docker.DockerDesktop -e --source winget`, restart when it asks, start Docker Desktop and wait until it says it is running.
+
+### A2. Get the code from GitHub
+
+The repository is at <https://github.com/a4jthomas/fde-case-study-claimsense>. It is **private**, so your GitHub account must have been given access first: ask the owner (`a4jthomas`) to add you as a collaborator and accept the email invitation. If you do not have a GitHub account, create a free one at <https://github.com/signup>. (If the repository is later made public, no account or invitation is needed.)
+
+Choose where the code will live and download it:
+
+```powershell
+cd $HOME\Documents
+git clone https://github.com/a4jthomas/fde-case-study-claimsense.git
+cd fde-case-study-claimsense
+```
+
+The first time, Git opens a browser window asking you to sign in to GitHub; sign in and approve it. If you see "repository not found", you are not signed in to an account that has been given access.
+
+No Git? On the repository page choose **Code, Download ZIP**, unzip it, and open PowerShell inside the unzipped folder (in File Explorer, right-click the folder and choose **Open in Terminal**). You must be signed in to GitHub for the download to work.
+
+To pick up new changes later, from inside the folder: `git pull`.
+
+### A3. Check you are in the right place
+
+```powershell
+dir run-all.ps1
+```
+
+It should list the file. If it says it cannot find it, you are not in the repository folder; run the `cd` line from A2 again. **Every command in this guide is run from this folder** unless a `cd` says otherwise.
+
+---
+
+## Part B. One command: test everything and launch the console
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1
 ```
 
-This runs all five test steps in order (it stops at the first failure), then starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. It takes about three to four minutes the first time, mostly the browser tests.
+This runs all five test steps in order (it stops at the first failure), builds and starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. The first run takes about five to ten minutes because it downloads the project's packages and a test browser (about 150 MB). Later runs take three to four minutes, mostly the browser tests.
 
-Variants (each block has a copy button on GitHub and in most editors):
+Windows may show a firewall prompt for Node.js or Python the first time. Allow it on private networks, or cancel; the console works either way on this computer.
+
+Variants (copy whichever you need):
 
 Skip the browser tests, the slowest step:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .un-all.ps1 -SkipE2E
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -SkipE2E
 ```
 
 Launch only, no tests:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .un-all.ps1 -SkipTests
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -SkipTests
 ```
 
 Run only the browser tests (step 5), no launch:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .un-all.ps1 -OnlyE2E
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -OnlyE2E
 ```
 
 Stop the API and console it started:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .un-all.ps1 -Stop
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -Stop
 ```
 
 Notes:
 
-- It uses the non-Docker route (Option B below), builds the console for production (about 30 seconds extra; avoids the dev server's on-demand compiling) and uses the offline mock brain, so it needs only Python and Node. State lives in `.run/` (git-ignored) and is rebuilt on every launch, so the keys change each time. Logs are in `.run/`.
+- It uses the non-Docker route (Part 2, option B), builds the console for production (about 30 seconds extra; this avoids the development server's on-demand compiling) and uses the offline mock brain.
+- State lives in `.run/` (git-ignored) and is rebuilt on every launch, so the keys change each time. Logs are in `.run/`.
 - To triage all 20 claims it mints one agent key per adjuster (alice, bob, carol, david, eve). The manual steps below use the demo keys, which cover only 9.
-- The key prefill (`/login?key=...`) only works because the script sets `CLAIMSENSE_ALLOW_PREFILL=1`; it is off otherwise. The key appears in the browser URL and history, which is fine for a local demo.
+- The key prefill (`/login?key=...`) only works because the script sets `CLAIMSENSE_ALLOW_PREFILL=1`; it is off otherwise. The key appears in the browser address bar and history, which is fine for a local demo.
 - Ports 3100 and 3200 must be free.
-
-Prefer to do it by hand, or want to see each step? The original manual instructions follow.
+- Prefer to do it by hand, or want to see each step? The manual instructions follow.
 
 ---
 
-## Part 1. Run the tests
+## Part 1. Run the tests manually
 
 Run them in this order. Each one says what a pass looks like.
 
@@ -128,7 +200,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 ---
 
-## Part 2. Launch the console
+## Part 2. Launch the console manually
 
 The console is the adjuster web UI. It talks only to the API, so you start both. Pick one of three options.
 

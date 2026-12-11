@@ -13,7 +13,7 @@ make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 
 Nothing above needs a database, an API key, an AWS account or the internet. Python 3.10+ and the standard library only.
 
-**Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) walks through running every test and launching the console, with Docker (`docker compose up --build`) or without.
+**Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) starts from a laptop with nothing installed (tools, getting the code from GitHub), then gives one command that runs every test and launches the console (`powershell -ExecutionPolicy Bypass -File .un-all.ps1`), followed by the manual steps, with Docker (`docker compose up --build`) or without.
 
 ## The data
 
