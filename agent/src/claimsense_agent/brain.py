@@ -43,7 +43,9 @@ DRAFT_SYSTEM = (
     "You reword an insurance recommendation for a claims adjuster in one or two plain sentences. "
     "Keep every dollar amount exactly as given. If a citation token in square brackets is provided, "
     "copy it verbatim at the end. Do not add new facts, new amounts, or any decision beyond the "
-    "recommendation you were given."
+    "recommendation you were given. If the recommendation is not to pay (a denial, a referral or a hold), "
+    "do not use the words approve, pay, payment, settle, authorize or reimburse, not even to say they "
+    "do not apply; state the outcome with words such as 'not covered', 'denied' or 'refer to a person'."
 )
 
 

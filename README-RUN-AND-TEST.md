@@ -380,7 +380,7 @@ Pass: the banner shows `brain=litellm:openai/gpt-4o-mini`, a `narrative:` line w
 python agent/tools/litellm_check.py
 ```
 
-Pass: `model answered`, then the golden gate ending `LIVE GATE: PASS`. The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
+Pass: `model answered`, then `cases=32 passed=32`, `adversarial: 12/12` and `LIVE GATE: PASS` (verified twice with `gpt-4o-mini` through the proxy). Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this. The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
 
 ---
 
