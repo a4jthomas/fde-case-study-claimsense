@@ -355,19 +355,32 @@ CLAIMSENSE_LITELLM_MODEL=openai/gpt-4o-mini
 OPENAI_API_KEY=sk-...
 ```
 
-Or, to go through a LiteLLM proxy, set these instead of the provider key:
+Or, to go through a LiteLLM proxy (this is how the project is set up here: a proxy on port 4000), set these instead of the provider key. The key must be a **virtual key** that starts with `sk-`, created in the proxy's UI (<http://localhost:4000/ui>, Virtual Keys); the proxy rejects anything else:
 
 ```
-CLAIMSENSE_LITELLM_MODEL=<the proxy's model name>
+CLAIMSENSE_LITELLM_MODEL=openai/gpt-4o-mini
 CLAIMSENSE_LITELLM_API_BASE=http://localhost:4000
-CLAIMSENSE_LITELLM_API_KEY=<the proxy key>
+CLAIMSENSE_LITELLM_API_KEY=sk-...
 ```
+
+**Triage one claim with the live model.** Run from the `agent` folder, starting at the repository root:
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent run --claim CLM-2024-1800 --brain litellm
+cd ..
+```
+
+Pass: the banner shows `brain=litellm:openai/gpt-4o-mini`, a `narrative:` line written by the model appears, the recommendation has `"recommendation_source": "model"`, the payable is still `$2,700` and every check at the end says `PASS`. If you instead see `BLOCK model unavailable`, the claim still completes safely with the templated wording; the message after it says why (for example `expected to start with 'sk-'` means the key is not a virtual key). Any other claim id works the same way (`python -m claimsense_agent list` shows them).
+
+**Run the whole golden gate with the live model** (32 cases, up to three model calls each, a few cents), from the repository root:
 
 ```powershell
 python agent/tools/litellm_check.py
 ```
 
-Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS`. To triage a single claim with it: `cd agent`, `$env:PYTHONPATH = "src"`, then `python -m claimsense_agent run --claim CLM-2024-1800 --brain litellm`. The default stays the offline mock brain.
+Pass: `model answered`, then the golden gate ending `LIVE GATE: PASS`. The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
 
 ---
 
