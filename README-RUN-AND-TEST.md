@@ -145,7 +145,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 139 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 178 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -192,7 +192,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 139 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 178 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 40 tests OK |
 | 3 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
 | 4 | Criteria report | `OVERALL: PASS` |

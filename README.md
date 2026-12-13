@@ -17,6 +17,8 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
 
+**Audit log:** every agent operation (CLI and MCP) is recorded with who engaged, the triage result, the steps, the time and the token usage, in a tamper-evident file. See [docs/audit-log.md](docs/audit-log.md).
+
 ## The data
 
 Three CSVs in [platform/db/seed/data/](platform/db/seed/data/) are the system inputs. They are used as given, not regenerated.

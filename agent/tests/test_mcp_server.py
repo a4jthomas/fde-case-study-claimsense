@@ -1,14 +1,21 @@
 """Tests for the MCP server: the JSON-RPC handler in process, and the real server over stdio."""
+import atexit
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "agent" / "src"))
+
+# The server writes an audit record for everything it does. Keep the tests out of the real audit log.
+_AUDIT_DIR = tempfile.TemporaryDirectory()
+atexit.register(_AUDIT_DIR.cleanup)
+os.environ["CLAIMSENSE_AUDIT_LOG"] = str(Path(_AUDIT_DIR.name) / "mcp-tests-audit.jsonl")
 
 from claimsense_agent import mcp_server as m  # noqa: E402
 

@@ -145,6 +145,12 @@ Pop-Location
 Remove-Item Env:CLAIMSENSE_API_KEY
 if ($total -ne 20) { throw "Expected 20 claims triaged, got $total" }
 
+# Every triage above is in the agent audit log (who, what, result, tokens). Check its hash chain.
+Push-Location "$root\agent"
+$env:PYTHONPATH = "src"
+python -m claimsense_agent audit verify
+Pop-Location
+
 # Console. CLAIMSENSE_ALLOW_PREFILL turns on the login page's ?key= prefill (off unless set).
 if (-not (Test-Path "$root\platform\web\node_modules")) {
   Push-Location "$root\platform\web"; npm install --no-audit --no-fund; Pop-Location

@@ -23,6 +23,7 @@ class Tracer:
         self.trace_id = "trace_" + uuid.uuid4().hex[:16]
         self._depth = 0
         self._t0 = time.perf_counter()
+        self.spans: list[dict[str, Any]] = []  # finished steps, in the order they ended (for the audit log)
 
     def banner(self, title: str, subtitle: str = "") -> None:
         print(f"\n{_c(chr(27) + '[1m')}{title}{_c(chr(27) + '[0m')}")
@@ -40,7 +41,9 @@ class Tracer:
             yield self
         finally:
             self._depth -= 1
-            print(f"{indent}  `- {(time.perf_counter() - start) * 1000:6.1f} ms")
+            ms = (time.perf_counter() - start) * 1000
+            self.spans.append({"step": name, "kind": kind, "depth": self._depth, "ms": round(ms, 1)})
+            print(f"{indent}  `- {ms:6.1f} ms")
 
     def event(self, msg: str, *, level: str = "info") -> None:
         tag = {"ok": "OK   ", "warn": "WARN ", "block": "BLOCK", "tool": "TOOL ", "cite": "CITE "}.get(level, "     ")

@@ -22,3 +22,6 @@ claimsense-engagement/milestone/tools/diagram.png
 
 # demo launcher state
 .run/
+
+# agent audit log (who engaged, results, tokens); keep, do not commit
+audit/

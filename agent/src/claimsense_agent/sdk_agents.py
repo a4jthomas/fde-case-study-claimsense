@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from .brain import _UNTRUSTED_CLOSE, _UNTRUSTED_OPEN, DRAFT_SYSTEM, MAX_DRAFT_CHARS, MAX_NARRATIVE_CHARS, SUMMARIZE_SYSTEM, BrainError, _mask
+from .brain import _UNTRUSTED_CLOSE, _UNTRUSTED_OPEN, DRAFT_SYSTEM, MAX_DRAFT_CHARS, MAX_NARRATIVE_CHARS, SUMMARIZE_SYSTEM, BrainError, Usage, _mask
 
 try:
     from agents import Agent, AgentOutputSchema, RunConfig, Runner
@@ -97,6 +97,7 @@ class OpenAIAgentsBrain:
     live = True
 
     def __init__(self, model: str | Model | None = None, *, timeout: float = 20.0, max_retries: int = 2):
+        self.usage = Usage()
         load_env_settings()
         model = model or os.environ.get("CLAIMSENSE_OPENAI_MODEL", "")
         if not model:
@@ -121,9 +122,13 @@ class OpenAIAgentsBrain:
 
     def _run(self, agent: Agent, text: str, expect: type[BaseModel]) -> Any:
         try:
-            out = Runner.run_sync(agent, text, run_config=self._run_config, max_turns=2).final_output
+            result = Runner.run_sync(agent, text, run_config=self._run_config, max_turns=2)
+            out = result.final_output
         except Exception as e:  # the SDK and the OpenAI client raise many types; all mean "no usable output"
+            self.usage.failed()
             raise BrainError(f"{type(e).__name__}: {_mask(e)}") from e
+        u = getattr(getattr(result, "context_wrapper", None), "usage", None)
+        self.usage.add(getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0), getattr(u, "total_tokens", None))
         if not isinstance(out, expect):
             raise BrainError(f"model returned {type(out).__name__}, expected {expect.__name__}")
         return out

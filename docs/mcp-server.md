@@ -28,6 +28,7 @@ Safeguards:
 - `claim_id` is validated (letters, digits, `-`, `_`, at most 40 characters) before it can reach a URL.
 - Tool failures (unknown claim, denied key, model unreachable) come back as an MCP error result with a short message; they never crash the server.
 - stdout carries protocol messages only. Anything else is sent to stderr.
+- **Everything is audited.** The server writes a record when a client connects (its name and version) and one per tool call, including failures and invalid calls: who engaged, the claim, the triage result, each pipeline step, the time and the token usage. Triage results also return `usage` (tokens) and the `trace_id` so a client answer can be matched to its audit record. If the audit log cannot be written, the result is withheld and a write to the API is not attempted. See [audit-log.md](audit-log.md).
 
 ## Connect Claude Code
 

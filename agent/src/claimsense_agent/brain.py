@@ -62,11 +62,53 @@ class Brain(Protocol):
     def draft(self, facts: dict[str, Any]) -> str: ...
 
 
+class Usage:
+    """Model calls and tokens spent by one brain instance. Counts only: no prompts, no replies."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.failed_calls = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.total_tokens = 0
+
+    def add(self, input_tokens: Any = 0, output_tokens: Any = 0, total_tokens: Any = None) -> None:
+        i, o = _count(input_tokens), _count(output_tokens)
+        t = _count(total_tokens) if total_tokens is not None else i + o
+        self.calls += 1
+        self.input_tokens += i
+        self.output_tokens += o
+        self.total_tokens += t or (i + o)
+
+    def failed(self) -> None:
+        self.failed_calls += 1
+
+    def as_dict(self) -> dict[str, int]:
+        return {
+            "calls": self.calls,
+            "failed_calls": self.failed_calls,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "total_tokens": self.total_tokens,
+        }
+
+
+def _count(v: Any) -> int:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return 0
+    return n if n > 0 else 0
+
+
 class MockBrain:
     """Deterministic brain: no summary, and the draft is the code-built template."""
 
     name = "mock"
     live = False
+
+    def __init__(self) -> None:
+        self.usage = Usage()  # always zero: the mock makes no model calls
 
     def summarize(self, fields: dict[str, str]) -> str | None:
         return None
@@ -88,6 +130,12 @@ class _PromptedBrain:
 
     live = True
     name: str
+
+    @property
+    def usage(self) -> Usage:
+        if "_usage" not in self.__dict__:
+            self.__dict__["_usage"] = Usage()
+        return self.__dict__["_usage"]
 
     def _complete(self, system: str, user: str) -> str:  # pragma: no cover - overridden
         raise NotImplementedError
@@ -142,7 +190,10 @@ class BedrockBrain(_PromptedBrain):
             )
             text = resp["output"]["message"]["content"][0]["text"]
         except Exception as e:  # botocore raises many types; all of them mean "no usable output"
+            self.usage.failed()
             raise BrainError(f"{type(e).__name__}: {_mask(e)}") from e
+        u = resp.get("usage") or {}
+        self.usage.add(u.get("inputTokens"), u.get("outputTokens"), u.get("totalTokens"))
         text = (text or "").strip()
         if not text:
             raise BrainError("model returned empty text")
@@ -230,7 +281,10 @@ class LiteLLMBrain(_PromptedBrain):
             resp = self._completion(**kw)
             text = resp.choices[0].message.content
         except Exception as e:  # LiteLLM maps every provider error to its own types; all mean "no usable output"
+            self.usage.failed()
             raise BrainError(f"{type(e).__name__}: {_mask(e)}") from e
+        u = getattr(resp, "usage", None)
+        self.usage.add(getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0), getattr(u, "total_tokens", None))
         text = (text or "").strip()
         if not text:
             raise BrainError("model returned empty text")

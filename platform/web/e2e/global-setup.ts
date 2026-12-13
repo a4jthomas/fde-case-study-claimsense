@@ -50,7 +50,7 @@ export default async function globalSetup() {
     spawnSync("python", ["-m", "claimsense_agent", "run", "--claim", claim, "--api", "--write", "--mock"], {
       cwd: path.join(ROOT, "agent"),
       encoding: "utf8",
-      env: { ...process.env, PYTHONPATH: path.join(ROOT, "agent", "src"), CLAIMSENSE_BASE_URL: base, CLAIMSENSE_API_KEY: key },
+      env: { ...process.env, PYTHONPATH: path.join(ROOT, "agent", "src"), CLAIMSENSE_BASE_URL: base, CLAIMSENSE_API_KEY: key, CLAIMSENSE_AUDIT_LOG: path.join(dir, "agent-audit.jsonl") },
     });
   for (const c of ["CLM-2024-1800", "CLM-2024-2092"]) {
     const r = agent(keys.ALICE_AGENT, c);
