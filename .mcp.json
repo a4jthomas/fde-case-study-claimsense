@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "claimsense": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["agent/run_mcp.py"],
+      "env": {
+        "CLAIMSENSE_MCP_BACKEND": "csv"
+      }
+    }
+  }
+}

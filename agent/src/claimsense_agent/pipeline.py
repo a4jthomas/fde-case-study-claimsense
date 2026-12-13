@@ -177,6 +177,7 @@ def run_pipeline(
     # ---- 6. scorecard -------------------------------------------------------
     sc = _build_scorecard(triage, ev, cov, h, q.quarantined, brain.name, bool(model_degraded), write_status)
     _print_scorecard(sc, tracer)
+    sc.payload = h.payload  # the full handoff payload, for callers such as the MCP server (not a dataclass field)
     return sc
 
 

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "claimsense-api": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["agent/run_mcp.py"],
+      "env": {
+        "CLAIMSENSE_MCP_BACKEND": "api",
+        "CLAIMSENSE_BASE_URL": "http://localhost:3200/api/v1",
+        "CLAIMSENSE_API_KEY": "${CLAIMSENSE_API_KEY}"
+      }
+    }
+  }
+}

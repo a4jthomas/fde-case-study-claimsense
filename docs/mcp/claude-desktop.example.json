@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "claimsense": {
+      "command": "python",
+      "args": ["C:\\path\\to\\fde-case-study-claimsense\\agent\\run_mcp.py"],
+      "env": {
+        "CLAIMSENSE_MCP_BACKEND": "csv"
+      }
+    }
+  }
+}

@@ -18,6 +18,7 @@ litellm = ["litellm>=1.83,<2", "tenacity>=8"]  # tenacity: LiteLLM needs it for 
 
 [project.scripts]
 claimsense-agent = "claimsense_agent.cli:main"
+claimsense-mcp = "claimsense_agent.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

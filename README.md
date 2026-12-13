@@ -15,6 +15,8 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 
 **Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) starts from a laptop with nothing installed (tools, getting the code from GitHub), then gives one command that runs every test and launches the console (`powershell -ExecutionPolicy Bypass -File .\run-all.ps1`), followed by the manual steps, with Docker (`docker compose up --build`) or without.
 
+**MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
+
 ## The data
 
 Three CSVs in [platform/db/seed/data/](platform/db/seed/data/) are the system inputs. They are used as given, not regenerated.
