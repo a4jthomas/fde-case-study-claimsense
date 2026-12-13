@@ -173,20 +173,22 @@ class EnvFileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / ".env"
             f.write_text(
-                "# comment\nCLAIMSENSE_LITELLM_MODEL='openai/gpt-4o-mini'\nOPENAI_API_KEY=sk-should-not-be-read\n"
+                "# comment\nCLAIMSENSE_LITELLM_MODEL='openai/gpt-4o-mini'\nOPENAI_API_KEY=sk-from-the-file\nCLAIMSENSE_API_KEY=not-ours\n"
                 "CLAIMSENSE_LITELLM_API_BASE=http://proxy:4000\nCLAIMSENSE_LITELLM_API_KEY=\n",
                 encoding="utf-8",
             )
             keep = {"CLAIMSENSE_LITELLM_API_BASE": "http://already-set"}
             with mock.patch.dict(os.environ, keep, clear=False):
-                for k in ("CLAIMSENSE_LITELLM_MODEL", "CLAIMSENSE_LITELLM_API_KEY", "OPENAI_API_KEY"):
+                for k in ("CLAIMSENSE_LITELLM_MODEL", "CLAIMSENSE_LITELLM_API_KEY", "OPENAI_API_KEY", "CLAIMSENSE_API_KEY"):
                     os.environ.pop(k, None)
                 load_litellm_env(f)
                 self.assertEqual(os.environ["CLAIMSENSE_LITELLM_MODEL"], "openai/gpt-4o-mini")
                 self.assertEqual(os.environ["CLAIMSENSE_LITELLM_API_BASE"], "http://already-set")
                 self.assertNotIn("CLAIMSENSE_LITELLM_API_KEY", os.environ)  # empty value is skipped
-                self.assertNotIn("OPENAI_API_KEY", os.environ)
-                os.environ.pop("CLAIMSENSE_LITELLM_MODEL", None)
+                self.assertEqual(os.environ["OPENAI_API_KEY"], "sk-from-the-file")
+                self.assertNotIn("CLAIMSENSE_API_KEY", os.environ)  # not one of ours: left alone
+                for k in ("CLAIMSENSE_LITELLM_MODEL", "OPENAI_API_KEY"):
+                    os.environ.pop(k, None)
 
 
 if __name__ == "__main__":

@@ -149,13 +149,20 @@ class BedrockBrain(_PromptedBrain):
     _complete = _converse
 
 
-# Names read from the repo's git-ignored .env for the LiteLLM brain. Provider keys (OPENAI_API_KEY,
-# ANTHROPIC_API_KEY, AWS_*, ...) are read by LiteLLM itself from the environment.
-_LITELLM_ENV_KEYS = ("CLAIMSENSE_LITELLM_MODEL", "CLAIMSENSE_LITELLM_API_BASE", "CLAIMSENSE_LITELLM_API_KEY")
+# Names read from the repo's git-ignored .env for the LiteLLM brain: its own settings and the OpenAI and
+# Anthropic keys (LiteLLM only looks for .env in the current folder, and the agent runs from agent/).
+# Other provider credentials (AWS_*, ...) must be in the environment, which LiteLLM reads itself.
+_LITELLM_ENV_KEYS = (
+    "CLAIMSENSE_LITELLM_MODEL",
+    "CLAIMSENSE_LITELLM_API_BASE",
+    "CLAIMSENSE_LITELLM_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+)
 
 
 def load_litellm_env(path: Any = None) -> None:
-    """Fill the CLAIMSENSE_LITELLM_* settings from .env if they are not already set. Nothing else in the
+    """Fill the CLAIMSENSE_LITELLM_* settings and the OpenAI/Anthropic keys from .env if they are not already set. Nothing else in the
     file is touched and nothing is printed."""
     from pathlib import Path
 
