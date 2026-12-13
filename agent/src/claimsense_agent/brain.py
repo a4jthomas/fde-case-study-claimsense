@@ -17,7 +17,8 @@ Boundary rules (see claimsense-engagement/milestone/02-architecture.md):
 
 ``MockBrain`` is the default, needs no key and no network. ``BedrockBrain`` calls
 Amazon Bedrock through the Converse API; the client is injectable so it can be
-tested without AWS. ``OpenAIAgentsBrain`` (``sdk_agents.py``) runs the same tasks as
+tested without AWS. ``LiteLLMBrain`` reaches any provider (or a LiteLLM proxy) through one model
+string, with the same prompts and the same checks. ``OpenAIAgentsBrain`` (``sdk_agents.py``) runs the same tasks as
 OpenAI Agents SDK agents with strict typed outputs, and also *judges* coverage.
 """
 from __future__ import annotations
@@ -75,12 +76,39 @@ class MockBrain:
 def _mask(msg: str) -> str:
     """Keep account ids, ARNs and API keys out of traces."""
     out = re.sub(r"arn:aws[\w-]*:[\w-]*:[\w-]*:\d*:[^\s,;]*", "arn:<masked>", str(msg))
-    return re.sub(r"\bsk-[A-Za-z0-9_*.\-]{4,}", "sk-<masked>", out)[:200]
+    out = re.sub(r"\bsk-[A-Za-z0-9_*.\-]{4,}", "sk-<masked>", out)
+    return re.sub(r"(?i)\b(bearer|api[_-]?key)(\s*[:=]?\s*)[A-Za-z0-9_.\-]{8,}", r"\1\2<masked>", out)[:200]
 
 
-class BedrockBrain:
+class _PromptedBrain:
+    """Shared behaviour of the text-in, text-out brains (Bedrock, LiteLLM): the prompts, the quarantine
+    wrapper and the length caps. A subclass supplies ``_complete(system, user) -> str``."""
+
     live = True
+    name: str
 
+    def _complete(self, system: str, user: str) -> str:  # pragma: no cover - overridden
+        raise NotImplementedError
+
+    def summarize(self, fields: dict[str, str]) -> str | None:
+        if not fields:
+            return None
+        body = "\n".join(f"{k}: {v}" for k, v in fields.items()).replace(_UNTRUSTED_CLOSE, "")
+        out = self._complete(SUMMARIZE_SYSTEM, f"{_UNTRUSTED_OPEN}\n{body}\n{_UNTRUSTED_CLOSE}")
+        return out[:MAX_NARRATIVE_CHARS]
+
+    def draft(self, facts: dict[str, Any]) -> str:
+        given = [f"Recommendation: {facts['template']}"]
+        if facts.get("citation"):
+            given.append(f"Citation token to copy verbatim: {facts['citation']}")
+        if facts.get("clauses"):
+            given.append("Policy clauses retrieved (cite only these identifiers, copied exactly):")
+            given.extend(f"- {c['id']}: {c['title']}" for c in facts["clauses"])
+        out = self._complete(DRAFT_SYSTEM, "\n".join(given))
+        return out[:MAX_DRAFT_CHARS]
+
+
+class BedrockBrain(_PromptedBrain):
     def __init__(self, model_id: str, region: str | None = None, client: Any = None, *, max_tokens: int = 300):
         if not model_id:
             raise BrainError("no Bedrock model id: set CLAIMSENSE_BEDROCK_MODEL")
@@ -118,26 +146,91 @@ class BedrockBrain:
             raise BrainError("model returned empty text")
         return text
 
-    def summarize(self, fields: dict[str, str]) -> str | None:
-        if not fields:
-            return None
-        body = "\n".join(f"{k}: {v}" for k, v in fields.items()).replace(_UNTRUSTED_CLOSE, "")
-        out = self._converse(SUMMARIZE_SYSTEM, f"{_UNTRUSTED_OPEN}\n{body}\n{_UNTRUSTED_CLOSE}")
-        return out[:MAX_NARRATIVE_CHARS]
+    _complete = _converse
 
-    def draft(self, facts: dict[str, Any]) -> str:
-        given = [f"Recommendation: {facts['template']}"]
-        if facts.get("citation"):
-            given.append(f"Citation token to copy verbatim: {facts['citation']}")
-        if facts.get("clauses"):
-            given.append("Policy clauses retrieved (cite only these identifiers, copied exactly):")
-            given.extend(f"- {c['id']}: {c['title']}" for c in facts["clauses"])
-        out = self._converse(DRAFT_SYSTEM, "\n".join(given))
-        return out[:MAX_DRAFT_CHARS]
+
+# Names read from the repo's git-ignored .env for the LiteLLM brain. Provider keys (OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, AWS_*, ...) are read by LiteLLM itself from the environment.
+_LITELLM_ENV_KEYS = ("CLAIMSENSE_LITELLM_MODEL", "CLAIMSENSE_LITELLM_API_BASE", "CLAIMSENSE_LITELLM_API_KEY")
+
+
+def load_litellm_env(path: Any = None) -> None:
+    """Fill the CLAIMSENSE_LITELLM_* settings from .env if they are not already set. Nothing else in the
+    file is touched and nothing is printed."""
+    from pathlib import Path
+
+    f = Path(path) if path else Path(__file__).resolve().parents[3] / ".env"
+    if not f.exists():
+        return
+    for line in f.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            if k.strip() in _LITELLM_ENV_KEYS and v.strip():
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+class LiteLLMBrain(_PromptedBrain):
+    """Any model LiteLLM can reach, by one model string such as ``openai/gpt-4o-mini``,
+    ``anthropic/claude-haiku-4-5`` or ``bedrock/...``, directly or through a LiteLLM proxy
+    (set ``api_base``). The ``completion`` callable is injectable so tests need no network.
+
+    The model is advisory only, exactly as with the other brains: the same prompts, the same
+    quarantine wrapper, the same amount check and output guardrail apply."""
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_base: str | None = None,
+        api_key: str | None = None,
+        completion: Any = None,
+        max_tokens: int = 300,
+        timeout: float = 20,
+    ):
+        if not model:
+            raise BrainError("no LiteLLM model: set CLAIMSENSE_LITELLM_MODEL, for example openai/gpt-4o-mini")
+        self.model = model
+        self.name = f"litellm:{model}"
+        self.api_base, self.api_key = api_base or None, api_key or None
+        self.max_tokens, self.timeout = max_tokens, timeout
+        self._completion = completion or self._load_completion()
+
+    @staticmethod
+    def _load_completion():
+        try:
+            import litellm
+        except ImportError as e:  # pragma: no cover - depends on the environment
+            raise BrainError("litellm is not installed: pip install 'claimsense-agent[litellm]'") from e
+        return litellm.completion
+
+    def _complete(self, system: str, user: str) -> str:
+        kw: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_tokens": self.max_tokens,
+            "temperature": 0,
+            "timeout": self.timeout,
+            "num_retries": 2,
+        }
+        if self.api_base:
+            kw["api_base"] = self.api_base
+        if self.api_key:
+            kw["api_key"] = self.api_key
+        try:
+            resp = self._completion(**kw)
+            text = resp.choices[0].message.content
+        except Exception as e:  # LiteLLM maps every provider error to its own types; all mean "no usable output"
+            raise BrainError(f"{type(e).__name__}: {_mask(e)}") from e
+        text = (text or "").strip()
+        if not text:
+            raise BrainError("model returned empty text")
+        return text
 
 
 def make_brain(name: str | None = None, *, client: Any = None) -> Brain:
-    """``mock`` (default) or ``bedrock``. Model id comes from CLAIMSENSE_BEDROCK_MODEL."""
+    """``mock`` (default), ``bedrock``, ``openai`` or ``litellm``. Model ids come from CLAIMSENSE_BEDROCK_MODEL,
+    CLAIMSENSE_OPENAI_MODEL and CLAIMSENSE_LITELLM_MODEL. For ``litellm``, ``client`` is a completion callable."""
     name = (name or os.environ.get("CLAIMSENSE_BRAIN") or "mock").strip().lower()
     if name == "mock":
         return MockBrain()
@@ -147,7 +240,15 @@ def make_brain(name: str | None = None, *, client: Any = None) -> Brain:
         from .sdk_agents import OpenAIAgentsBrain  # imported here so the default install needs no SDK
 
         return OpenAIAgentsBrain()
-    raise BrainError(f"unknown brain '{name}' (use mock, bedrock or openai)")
+    if name == "litellm":
+        load_litellm_env()
+        return LiteLLMBrain(
+            os.environ.get("CLAIMSENSE_LITELLM_MODEL", ""),
+            api_base=os.environ.get("CLAIMSENSE_LITELLM_API_BASE"),
+            api_key=os.environ.get("CLAIMSENSE_LITELLM_API_KEY"),
+            completion=client,
+        )
+    raise BrainError(f"unknown brain '{name}' (use mock, bedrock, openai or litellm)")
 
 
 _MONEY = re.compile(r"\$\s?([\d,]+(?:\.\d+)?)")

@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run = sub.add_parser("run", help="triage one claim")
     run.add_argument("--claim", required=True, help="claim id, e.g. CLM-2024-1800")
-    run.add_argument("--brain", choices=["mock", "bedrock", "openai"], help="mock (default, offline), bedrock (needs boto3, AWS credentials and CLAIMSENSE_BEDROCK_MODEL) or openai (needs the Agents SDK, OPENAI_API_KEY and CLAIMSENSE_OPENAI_MODEL)")
+    run.add_argument("--brain", choices=["mock", "bedrock", "openai", "litellm"], help="mock (default, offline), bedrock (needs boto3, AWS credentials and CLAIMSENSE_BEDROCK_MODEL), openai (needs the Agents SDK, OPENAI_API_KEY and CLAIMSENSE_OPENAI_MODEL) or litellm (needs litellm and CLAIMSENSE_LITELLM_MODEL, plus that provider's key or a LiteLLM proxy)")
     run.add_argument("--mock", action="store_true", help="alias for --brain mock")
     run.add_argument("--api", action="store_true", help="read through the REST API (CLAIMSENSE_BASE_URL / CLAIMSENSE_API_KEY)")
     run.add_argument("--demo-tripwire", action="store_true", help="simulate an uncited payment statement")
@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     ev = sub.add_parser("eval", help="run the golden eval gate")
     ev.add_argument("--suite", choices=["smoke", "golden"], default="golden")
     ev.add_argument("--min-pass", type=float, default=0.9)
-    ev.add_argument("--brain", choices=["mock", "bedrock", "openai"])
+    ev.add_argument("--brain", choices=["mock", "bedrock", "openai", "litellm"])
     ev.add_argument("--mock", action="store_true", help="alias for --brain mock")
 
     a = p.parse_args(argv)

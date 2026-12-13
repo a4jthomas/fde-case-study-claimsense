@@ -13,6 +13,8 @@ dependencies = []
 dev = ["pytest>=8.0"]
 bedrock = ["boto3>=1.34"]
 openai = ["openai-agents>=0.27,<1"]
+# 1.82.7 and 1.82.8 are not on PyPI; stay on 1.83 or newer.
+litellm = ["litellm>=1.83,<2", "tenacity>=8"]  # tenacity: LiteLLM needs it for num_retries but does not install it
 
 [project.scripts]
 claimsense-agent = "claimsense_agent.cli:main"

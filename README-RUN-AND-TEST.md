@@ -145,7 +145,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 90 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 108 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -192,7 +192,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 90 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 108 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 40 tests OK |
 | 3 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
 | 4 | Criteria report | `OVERALL: PASS` |
@@ -339,6 +339,35 @@ python agent/tools/openai_check.py
 ```
 
 Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS` (at least 90% of cases and zero adversarial failures). One miss out of 32 is normal: a model's reworded denial can trip the citation guardrail, which fails safe by sending the claim to a human.
+
+### Optional: the live LiteLLM check
+
+LiteLLM lets the agent use any model provider (OpenAI, Anthropic, Bedrock and more) through one setting, or go through a LiteLLM proxy. Not needed for anything above; it calls a real model and costs a few cents. Install it (this is separate from the project's other installs, so use the same Python you run the agent with):
+
+```powershell
+pip install "litellm>=1.83,<2" "tenacity>=8"
+```
+
+Add to the git-ignored `.env` in the repository root a model in LiteLLM's `provider/model` form, plus that provider's key (shown for OpenAI; use `ANTHROPIC_API_KEY` etc. for others):
+
+```
+CLAIMSENSE_LITELLM_MODEL=openai/gpt-4o-mini
+OPENAI_API_KEY=sk-...
+```
+
+Or, to go through a LiteLLM proxy, set these instead of the provider key:
+
+```
+CLAIMSENSE_LITELLM_MODEL=<the proxy's model name>
+CLAIMSENSE_LITELLM_API_BASE=http://localhost:4000
+CLAIMSENSE_LITELLM_API_KEY=<the proxy key>
+```
+
+```powershell
+python agent/tools/litellm_check.py
+```
+
+Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS`. To triage a single claim with it: `cd agent`, `$env:PYTHONPATH = "src"`, then `python -m claimsense_agent run --claim CLM-2024-1800 --brain litellm`. The default stays the offline mock brain.
 
 ---
 

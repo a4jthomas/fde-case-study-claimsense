@@ -70,6 +70,12 @@ The pipeline is code. A **brain** may do two advisory things and nothing else:
 
 `--brain mock` (default) is deterministic, offline and produces no narrative. `--brain bedrock` calls Amazon Bedrock through the Converse API; set `CLAIMSENSE_BEDROCK_MODEL`, install `boto3` (`pip install 'claimsense-agent[bedrock]'`) and provide AWS credentials (`aws.env`).
 
+### LiteLLM brain (`--brain litellm`)
+
+`LiteLLMBrain` in `brain.py` reaches any model LiteLLM supports through one model string, in LiteLLM's `provider/model` form (`openai/gpt-4o-mini`, `anthropic/claude-haiku-4-5`, `bedrock/<model-id>`), either directly or through a LiteLLM proxy. It does the same two advisory jobs as the Bedrock brain (summarize and draft), with the same prompts, the same quarantine wrapper, the same amount check and the same output guardrail; the model never sets a queue, amount, status or scope. Calls use temperature 0, a 20 second timeout and two retries, and any failure degrades to a human queue with the templated statement.
+
+Setup: `pip install 'claimsense-agent[litellm]'`, then `CLAIMSENSE_LITELLM_MODEL` in the environment or the git-ignored `.env`. Direct: the provider's own key (for example `OPENAI_API_KEY`) in the environment, which LiteLLM reads itself. Through a proxy: `CLAIMSENSE_LITELLM_API_BASE` and `CLAIMSENSE_LITELLM_API_KEY`. `python agent/tools/litellm_check.py` pings the model and, if it answers, runs the golden gate live. Tests: `agent/tests/test_litellm.py` (a fake completion function; no package or network needed).
+
 ### OpenAI Agents SDK brain (`--brain openai`)
 
 `agent/src/claimsense_agent/sdk_agents.py` runs the model tasks as three agents on the OpenAI Agents SDK, each with a strict typed output (a pydantic model run with `strict_json_schema=True`: no extra fields, every field required, verdict limited to three values):
@@ -90,7 +96,7 @@ Triage, evidence and the router stay deterministic code: they set amounts and qu
 
 Code stays authoritative: the model's verdict can never turn a denial into a payment, and a disagreement is escalated, not averaged.
 
-Boundary rules, enforced in code and covered by `agent/tests/test_brain.py` and `agent/tests/test_openai_agents.py`:
+Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`, `agent/tests/test_litellm.py` and `agent/tests/test_openai_agents.py`:
 
 1. A model output never sets a queue, amount, status or scope.
 2. Quarantined fields are withheld from the model; the claim text is wrapped as untrusted data.
