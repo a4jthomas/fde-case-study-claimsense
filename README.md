@@ -9,6 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 20 real + 12 adversarial cases
 make test    # 45 unit tests (agent + API)
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
+make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
 
 Nothing above needs a database, an API key, an AWS account or the internet. Python 3.10+ and the standard library only.
@@ -53,7 +54,7 @@ platform/
   api/        claimsense_api: REST API, key auth, per-adjuster scope, audit log, one idempotent write (triage result)
   web/        Next.js adjuster console (platform/web): claims queue, claim detail, human decision. Calls the API; never touches data directly
 agent/        claimsense_agent: pipeline, guardrails, golden eval suite, tests
-labs/         rbac_demo.py, the two-adjuster 200/403 proof
+labs/         rbac_demo.py (the two-adjuster 200/403 proof), two_user_access_test.py (the same, recorded in full)
 claimsense-engagement/   the charter: DECISIONS.md, problem, success criteria, stakeholders, integrations
 docs/         pipeline and rules · API reference · data dictionary
 evidence/     real captured output of the runs above

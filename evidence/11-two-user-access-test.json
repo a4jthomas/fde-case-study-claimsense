@@ -1,0 +1,179 @@
+{
+  "claim": "CLM-2024-1800",
+  "requests": [
+    {
+      "user": "alice",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer <alice's key, redacted>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Content-Length": "717",
+          "X-Request-Id": "edf8fdb00b13452b9fbf7d4b5cd589f0"
+        },
+        "body": {
+          "claim_id": "CLM-2024-1800",
+          "policy_id": "POL-TXA-88000",
+          "vehicle_vin": "4T1BF1FK5MU500123",
+          "vehicle_year": 2021,
+          "vehicle_make": "Toyota",
+          "vehicle_model": "Camry",
+          "vehicle_acv_usd": 24500,
+          "incident_date": "2024-02-14",
+          "incident_type": "Parking lot collision",
+          "incident_description": "Claimant reversed out of space; struck by another vehicle. Other driver admitted fault at scene.",
+          "damage_description": "Rear bumper assembly, trunk lid, rear parking sensors",
+          "repair_estimate_usd": 3200,
+          "injuries_reported": false,
+          "police_report_filed": true,
+          "assigned_adjuster": "alice",
+          "prior_claims_12mo": 0,
+          "fraud_risk_score": 0.05,
+          "claim_status": "Approved",
+          "created_at": "2024-02-14T08:00:00Z",
+          "version": 1
+        }
+      },
+      "audit": {
+        "ts": "2026-12-15T17:23:36.618+00:00",
+        "request_id": "edf8fdb00b13452b9fbf7d4b5cd589f0",
+        "user": "alice",
+        "adjuster": "alice",
+        "role": "adjuster",
+        "credential": "valid",
+        "action": "claim.read",
+        "resource": "claim:CLM-2024-1800",
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "status": 200,
+        "decision": "allow",
+        "reason": null,
+        "client": "127.0.0.1"
+      }
+    },
+    {
+      "user": "bob",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer <bob's key, redacted>"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json",
+          "Content-Length": "64",
+          "X-Request-Id": "223d6144a8d94df485714f283235bc8f"
+        },
+        "body": {
+          "error": "forbidden",
+          "detail": "claim is not assigned to you"
+        }
+      },
+      "audit": {
+        "ts": "2026-12-15T17:23:36.620+00:00",
+        "request_id": "223d6144a8d94df485714f283235bc8f",
+        "user": "bob",
+        "adjuster": "bob",
+        "role": "adjuster",
+        "credential": "valid",
+        "action": "claim.read",
+        "resource": "claim:CLM-2024-1800",
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "status": 403,
+        "decision": "deny",
+        "reason": "forbidden: claim is not assigned to you",
+        "client": "127.0.0.1"
+      }
+    },
+    {
+      "user": "(no key)",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json",
+          "Content-Length": "69",
+          "X-Request-Id": "63154f7b16ea48c49829f9922ced4020"
+        },
+        "body": {
+          "error": "unauthorized",
+          "hint": "send Authorization: Bearer <key>"
+        }
+      },
+      "audit": {
+        "ts": "2026-12-15T17:23:36.623+00:00",
+        "request_id": "63154f7b16ea48c49829f9922ced4020",
+        "user": null,
+        "adjuster": null,
+        "role": null,
+        "credential": "missing",
+        "action": "claim.read",
+        "resource": "claim:CLM-2024-1800",
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "status": 401,
+        "decision": "deny",
+        "reason": "unauthorized",
+        "client": "127.0.0.1"
+      }
+    }
+  ],
+  "agent_path": {
+    "refused": true,
+    "error": "403 forbidden: /claims/CLM-2024-1800",
+    "steps_run": [
+      "load_claim_bundle"
+    ],
+    "model_calls": 0,
+    "audit": [
+      {
+        "ts": "2026-12-15T17:23:36.637+00:00",
+        "request_id": "a6205d86b5304f5e8a101b9637393db2",
+        "user": "bob",
+        "adjuster": "bob",
+        "role": "agent",
+        "credential": "valid",
+        "action": "claim.read",
+        "resource": "claim:CLM-2024-1800",
+        "method": "GET",
+        "path": "/api/v1/claims/CLM-2024-1800",
+        "status": 403,
+        "decision": "deny",
+        "reason": "forbidden: claim is not assigned to you",
+        "client": "127.0.0.1"
+      }
+    ]
+  },
+  "checks": {
+    "request 1: alice gets the claim (200)": true,
+    "request 2: bob, same claim, is refused (403)": true,
+    "the refusal carries no claim data": true,
+    "no key at all is refused (401)": true,
+    "every call has exactly one audit line": true,
+    "alice's line: user, action, resource, allow": true,
+    "bob's line: user, action, resource, deny": true,
+    "unauthenticated line: no user, credential missing, deny": true,
+    "refused agent: stopped at the data read, model never called": true,
+    "refused agent's attempt is audited as a denial": true,
+    "no key appears anywhere in the record": true
+  },
+  "passed": true
+}

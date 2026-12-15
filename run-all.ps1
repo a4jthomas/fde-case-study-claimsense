@@ -63,24 +63,26 @@ if ($OnlyE2E) {
 # ---------------------------------------------------------------- tests, in order
 if (-not $SkipTests) {
   Push-Location "$root\agent"
-  Step "1/5 Agent unit tests"   { python -m unittest discover -s tests }
+  Step "1/6 Agent unit tests"   { python -m unittest discover -s tests }
   Pop-Location
 
   Push-Location "$root\platform\api"
-  Step "2/5 API unit tests"     { python -m unittest discover -s tests }
+  Step "2/6 API unit tests"     { python -m unittest discover -s tests }
   Pop-Location
+
+  Step "3/6 Two-user access test (same claim, two users)" { python "$root\labs\two_user_access_test.py" --no-write }
 
   Push-Location "$root\agent"
   $env:PYTHONPATH = "src"
-  Step "3/5 Golden evaluation gate" { python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock }
+  Step "4/6 Golden evaluation gate" { python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock }
   Pop-Location
 
-  Step "4/5 Success-criteria report (A1-A6)" { python "$root\agent\tools\report.py" }
+  Step "5/6 Success-criteria report (A1-A6)" { python "$root\agent\tools\report.py" }
 
-  if ($SkipE2E) { Write-Host "`n=== 5/5 Console browser tests: skipped (-SkipE2E) ===" -ForegroundColor Yellow }
+  if ($SkipE2E) { Write-Host "`n=== 6/6 Console browser tests: skipped (-SkipE2E) ===" -ForegroundColor Yellow }
   else {
     Push-Location "$root\platform\web"
-    Step "5/5 Console browser tests" {
+    Step "6/6 Console browser tests" {
       npm install --no-audit --no-fund
       if ($LASTEXITCODE -eq 0) { npx playwright install chromium }
       if ($LASTEXITCODE -eq 0) { npm run test:e2e }

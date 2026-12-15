@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help agent eval smoke test api keys rbac list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help agent eval smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ web-test: ## browser tests for the console (Playwright; first time: cd platform/
 
 rbac: ## the two-adjuster 200/403 demo, self-contained
 	$(PY) labs/rbac_demo.py
+
+two-user: ## record the same claim requested by two users, with both responses and the audit lines
+	$(PY) labs/two_user_access_test.py
 
 db: ## optional: Postgres in Docker + schema + CSV load
 	cd platform/db && docker compose up -d

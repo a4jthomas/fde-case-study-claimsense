@@ -1,0 +1,83 @@
+Two-user access test   2026-12-15T17:23:37+00:00   claim CLM-2024-1800 (assigned to alice)
+====================================================================================================
+
+REQUEST 1  alice, the assigned adjuster
+  > GET /api/v1/claims/CLM-2024-1800
+  > Accept: application/json
+  > Authorization: Bearer <alice's key, redacted>
+  < HTTP 200
+  < Content-Type: application/json
+  < Content-Length: 717
+  < X-Request-Id: edf8fdb00b13452b9fbf7d4b5cd589f0
+  < body: {
+  <         "claim_id": "CLM-2024-1800",
+  <         "policy_id": "POL-TXA-88000",
+  <         "vehicle_vin": "4T1BF1FK5MU500123",
+  <         "vehicle_year": 2021,
+  <         "vehicle_make": "Toyota",
+  <         "vehicle_model": "Camry",
+  <         "vehicle_acv_usd": 24500,
+  <         "incident_date": "2024-02-14",
+  <         "incident_type": "Parking lot collision",
+  <         "incident_description": "Claimant reversed out of space; struck by another vehicle. Other driver admitted fault at scene.",
+  <         "damage_description": "Rear bumper assembly, trunk lid, rear parking sensors",
+  <         "repair_estimate_usd": 3200,
+  <         "injuries_reported": false,
+  <         "police_report_filed": true,
+  <         "assigned_adjuster": "alice",
+  <         "prior_claims_12mo": 0,
+  <         "fraud_risk_score": 0.05,
+  <         "claim_status": "Approved",
+  <         "created_at": "2024-02-14T08:00:00Z",
+  <         "version": 1
+  <       }
+  audit  request_id=edf8fdb00b13452b9fbf7d4b5cd589f0  user=alice  role=adjuster  credential=valid
+         action=claim.read  resource=claim:CLM-2024-1800  status=200  decision=ALLOW  reason=None
+
+REQUEST 2  bob, a different adjuster, SAME claim
+  > GET /api/v1/claims/CLM-2024-1800
+  > Accept: application/json
+  > Authorization: Bearer <bob's key, redacted>
+  < HTTP 403
+  < Content-Type: application/json
+  < Content-Length: 64
+  < X-Request-Id: 223d6144a8d94df485714f283235bc8f
+  < body: {
+  <         "error": "forbidden",
+  <         "detail": "claim is not assigned to you"
+  <       }
+  audit  request_id=223d6144a8d94df485714f283235bc8f  user=bob  role=adjuster  credential=valid
+         action=claim.read  resource=claim:CLM-2024-1800  status=403  decision=DENY  reason=forbidden: claim is not assigned to you
+
+REQUEST 3  no key at all
+  > GET /api/v1/claims/CLM-2024-1800
+  > Accept: application/json
+  < HTTP 401
+  < Content-Type: application/json
+  < Content-Length: 69
+  < X-Request-Id: 63154f7b16ea48c49829f9922ced4020
+  < body: {
+  <         "error": "unauthorized",
+  <         "hint": "send Authorization: Bearer <key>"
+  <       }
+  audit  request_id=63154f7b16ea48c49829f9922ced4020  user=None  role=None  credential=missing
+         action=claim.read  resource=claim:CLM-2024-1800  status=401  decision=DENY  reason=unauthorized
+
+AGENT PATH  bob's agent key asks the pipeline to triage the same claim
+  refused=True  steps run=['load_claim_bundle']  model calls=0
+  error: 403 forbidden: /claims/CLM-2024-1800
+
+CHECKS
+  PASS  request 1: alice gets the claim (200)
+  PASS  request 2: bob, same claim, is refused (403)
+  PASS  the refusal carries no claim data
+  PASS  no key at all is refused (401)
+  PASS  every call has exactly one audit line
+  PASS  alice's line: user, action, resource, allow
+  PASS  bob's line: user, action, resource, deny
+  PASS  unauthenticated line: no user, credential missing, deny
+  PASS  refused agent: stopped at the data read, model never called
+  PASS  refused agent's attempt is audited as a denial
+  PASS  no key appears anywhere in the record
+
+TWO-USER ACCESS TEST: PASS

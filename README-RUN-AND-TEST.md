@@ -92,7 +92,7 @@ It should list the file. If it says it cannot find it, you are not in the reposi
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1
 ```
 
-This runs all five test steps in order (it stops at the first failure), builds and starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. The first run takes about five to ten minutes because it downloads the project's packages and a test browser (about 150 MB). Later runs take three to four minutes, mostly the browser tests.
+This runs all six test steps in order (it stops at the first failure), builds and starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. The first run takes about five to ten minutes because it downloads the project's packages and a test browser (about 150 MB). Later runs take three to four minutes, mostly the browser tests.
 
 Windows may show a firewall prompt for Node.js or Python the first time. Allow it on private networks, or cancel; the console works either way on this computer.
 
@@ -145,7 +145,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 178 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 183 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -155,9 +155,17 @@ python -m unittest discover -s tests
 cd ../..
 ```
 
-Pass: `Ran 40 tests` and `OK`. Takes about 15 seconds.
+Pass: `Ran 55 tests` and `OK`. Takes about 20 seconds. These include the access-control tests: every route and every HTTP method refuses a missing or wrong key, and every call, granted or refused, leaves one audit line with user, action and resource.
 
-### 3. The evaluation gate (golden set)
+### 3. The two-user access test (the trust boundary)
+
+```powershell
+python labs/two_user_access_test.py
+```
+
+This sends the **same request for the same claim** as two different users and prints both requests, both responses and the audit line the API wrote for each: alice (the assigned adjuster) gets `200` with the claim, bob gets `403` with no claim data, and a request with no key gets `401`. It also shows that bob's agent stops at the data read, so no guardrail, agent or model ever runs for him. Pass: every check says `PASS` and it ends with `TWO-USER ACCESS TEST: PASS`. It also writes the record to `evidence/11-two-user-access-test.txt` and `.json`; add `--no-write` to only print it.
+
+### 4. The evaluation gate (golden set)
 
 ```powershell
 cd agent
@@ -168,7 +176,7 @@ cd ..
 
 Pass: `passed=32 pass_rate=100.0%`, `adversarial: 12/12 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
 
-### 4. The success-criteria report (A1 to A6)
+### 5. The success-criteria report (A1 to A6)
 
 ```powershell
 python agent/tools/report.py
@@ -176,7 +184,7 @@ python agent/tools/report.py
 
 Pass: a table where A1 to A6 all say `PASS`, ending in `OVERALL: PASS`.
 
-### 5. Console browser tests
+### 6. Console browser tests
 
 ```powershell
 cd platform/web
@@ -192,11 +200,12 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 178 tests OK (16 skipped without the SDK) |
-| 2 | API tests | 40 tests OK |
-| 3 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
-| 4 | Criteria report | `OVERALL: PASS` |
-| 5 | Browser tests | 14 passed |
+| 1 | Agent tests | 183 tests OK (16 skipped without the SDK) |
+| 2 | API tests | 55 tests OK |
+| 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
+| 4 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
+| 5 | Criteria report | `OVERALL: PASS` |
+| 6 | Browser tests | 14 passed |
 
 ---
 

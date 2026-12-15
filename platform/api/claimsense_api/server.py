@@ -11,9 +11,11 @@
 
 Scope is enforced here, never in the model: role ``adjuster`` sees only claims
 assigned to them, role ``lead`` sees all, role ``agent`` acts for one adjuster (their scope) and
-is the only role that may write a triage result and the only one that may NOT record a decision. Every request is appended to an audit
-log (identity, path, status). Same request with two identities gives one 200 and
-one 403, which is the RBAC proof. Every other write method returns 405.
+is the only role that may write a triage result and the only one that may NOT record a decision. Every route
+except /health needs a valid key, for every method: no key or a wrong key is 401 before anything else is decided.
+Every request, granted or refused, is appended to an audit log: who (user, role, credential state), what (action),
+on what (resource), the outcome and the reason, plus a request id that is also returned in the X-Request-Id header.
+Same request with two identities gives one 200 and one 403, which is the RBAC proof. Every other write method returns 405.
 
 The write needs ``Idempotency-Key`` and ``If-Match: <claim.version>`` headers. See
 claimsense-engagement/milestone/04-integration-contracts.md for the rules.
@@ -23,7 +25,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 import threading
+import traceback
+import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -44,6 +49,31 @@ DECISIONS = {"APPROVED", "DENIED", "REFERRED"}
 MAX_NOTE = 2000
 MAX_BODY_BYTES = 64 * 1024
 _audit_lock = threading.Lock()
+_VERBS = {"GET": "read", "HEAD": "read", "PUT": "write", "POST": "create", "PATCH": "update", "DELETE": "delete"}
+
+
+def classify(method: str, raw_path: str) -> tuple[str, str]:
+    """(action, resource) for a request, from the method and path alone, so a refused or unknown route is described too."""
+    path = urlparse(raw_path or "").path.rstrip("/")
+    verb = _VERBS.get((method or "").upper(), (method or "unknown").lower())
+    if path == f"{PREFIX}/health":
+        noun, resource = "health", "service:health"
+    elif path == f"{PREFIX}/me":
+        noun, resource = "identity", "identity:self"
+    elif path == f"{PREFIX}/claims":
+        noun, resource = "claims", "claims:*"
+        verb = "list" if verb == "read" else verb
+    else:
+        noun = resource = ""
+        for rx, n, kind in ((_CLAIM_DOCS, "claim.documents", "claim"), (_CLAIM, "claim", "claim"), (_POLICY, "policy", "policy"),
+                            (_TRIAGE, "triage_result", "claim"), (_DECISION, "decision", "claim")):
+            m = rx.match(path)
+            if m:
+                noun, resource = n, f"{kind}:{m.group(1)}"
+                break
+        if not noun:
+            return f"unrouted.{(method or 'unknown').lower()}", f"path:{path[:200]}"
+    return f"{noun}.{verb}", resource
 
 
 class ApiServer(ThreadingHTTPServer):
@@ -65,42 +95,97 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # -- helpers ---------------------------------------------------------
-    def _principal(self) -> dict[str, str] | None:
-        key = None
-        auth = self.headers.get("Authorization", "")
-        m = re.match(r"^Bearer\s+(.+)$", auth.strip(), re.IGNORECASE)
+    _audited = False
+    _rid = ""
+
+    def parse_request(self) -> bool:
+        self._rid, self._audited = uuid.uuid4().hex, False
+        return super().parse_request()
+
+    def _presented_key(self) -> str | None:
+        headers = getattr(self, "headers", None)
+        if headers is None:
+            return None
+        m = re.match(r"^Bearer\s+(.+)$", headers.get("Authorization", "").strip(), re.IGNORECASE)
         if m:
-            key = m.group(1).strip()
-        elif self.headers.get("X-API-Key"):
-            key = self.headers["X-API-Key"].strip()
+            return m.group(1).strip() or None
+        return (headers.get("X-API-Key") or "").strip() or None
+
+    def _principal(self) -> dict[str, str] | None:
+        key = self._presented_key()
         return self.server.keys.get(hash_key(key)) if key else None
+
+    def _credential_state(self) -> str:
+        """missing, invalid or valid. Never the key itself."""
+        if self._presented_key() is None:
+            return "missing"
+        return "valid" if self._principal() else "invalid"
+
+    def _unauthorized(self) -> None:
+        self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        # malformed or unsupported requests (400, 501 ...) are still calls: leave an audit line first
+        self._audit(code, None, {"error": message or "request refused"})
+        super().send_error(code, message, explain)
+
+    def handle_one_request(self) -> None:
+        try:
+            super().handle_one_request()
+        except Exception:  # noqa: BLE001  an unexpected failure must still be audited and answered, never silent
+            traceback.print_exc(file=sys.stderr)
+            self.close_connection = True
+            if not self._audited:
+                try:
+                    self._error(500, "INTERNAL_ERROR", "the request failed", None, True)
+                except OSError:
+                    pass
 
     def _send(self, status: int, body: Any, who: str | None = None) -> None:
         data = json.dumps(body).encode()
-        self._audit(status, who)  # audit first: no response exists without its audit line
+        self._audit(status, who, body)  # audit first: no response exists without its audit line
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Request-Id", self._rid)
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def _error(self, status: int, code: str, message: str, who: str | None, retryable: bool = False) -> None:
         self._send(status, {"status": status, "code": code, "message": message, "retryable": retryable}, who)
 
-    def _audit(self, status: int, who: str | None) -> None:
-        if not self.server.audit_path:
+    def _audit(self, status: int, who: str | None, body: Any = None) -> None:
+        """One line per call, granted or refused: who, what, on which resource, the outcome and why."""
+        if not self.server.audit_path or self._audited:
             return
+        method = getattr(self, "command", None) or "?"
+        path = getattr(self, "path", None) or ""
+        action, resource = classify(method, path)
+        reason = None
+        if status >= 400 and isinstance(body, dict):
+            head = body.get("code") or body.get("error")
+            tail = body.get("detail") or body.get("message")
+            reason = f"{head}: {tail}" if head and tail else (head or tail)
         entry = {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "adjuster": who,
+            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "request_id": self._rid,
+            "user": who,
+            "adjuster": who,  # kept for older readers; same as user
             "role": (self._principal() or {}).get("role"),
-            "method": self.command,
-            "path": self.path,
+            "credential": self._credential_state(),
+            "action": action,
+            "resource": resource,
+            "method": method,
+            "path": path,
             "status": status,
             "decision": "allow" if status < 400 else "deny",
+            "reason": reason,
+            "client": self.client_address[0] if getattr(self, "client_address", None) else None,
         }
         with _audit_lock, self.server.audit_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry) + "\n")
+        self._audited = True
 
     @staticmethod
     def _can_see(p: dict[str, str], claim: dict[str, Any]) -> bool:
@@ -117,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
 
         p = self._principal()
         if p is None:
-            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+            return self._unauthorized()
         who = p["adjuster"]
 
         if path == f"{PREFIX}/me":
@@ -181,9 +266,12 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "no such route"}, who)
 
     def _read_only(self) -> None:
-        self._send(405, {"error": "read-only API"}, (self._principal() or {}).get("adjuster"))
+        p = self._principal()
+        if p is None:  # no valid key: refused as unauthenticated before the method is even considered
+            return self._unauthorized()
+        self._send(405, {"error": "read-only API"}, p["adjuster"])
 
-    do_POST = do_DELETE = do_PATCH = _read_only
+    do_POST = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _read_only
 
     def do_PUT(self) -> None:  # noqa: N802  only the triage-result route is writable
         path = urlparse(self.path).path.rstrip("/")
@@ -194,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._read_only()
         p = self._principal()
         if p is None:
-            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+            return self._unauthorized()
         who = p["adjuster"]
         if p["role"] != "agent":
             return self._error(403, "ROLE_NOT_ALLOWED", "only an agent key may write a triage result; people record decisions instead", who)
@@ -235,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         """A person records the decision on a claim. Who decided comes from the key, never the body."""
         p = self._principal()
         if p is None:
-            return self._send(401, {"error": "unauthorized", "hint": "send Authorization: Bearer <key>"})
+            return self._unauthorized()
         who = p["adjuster"]
         if p["role"] == "agent":
             return self._error(403, "ROLE_NOT_ALLOWED", "an agent key cannot record a decision; only a person can", who)

@@ -92,4 +92,20 @@ Booleans (`injuries_reported`, `police_report_filed`, `collision_coverage`, `com
 
 ## Audit log
 
-Every request appends one JSON line to `platform/api/audit.jsonl`: `ts, adjuster, method, path, status, decision` (`allow` below 400, `deny` otherwise). Run `make rbac` to see it.
+Every call appends exactly one JSON line to `platform/api/audit.jsonl`, whether it was granted or refused, and whether or not it carried a valid key. That includes `401`s, `403`s, `404`s, `405`s, `HEAD` and `OPTIONS`, methods the server does not implement (`501`) and unexpected failures (`500`). The line is written before the response is sent, so no response exists without its audit line.
+
+| Field | Meaning |
+|---|---|
+| `ts` | UTC time, to the millisecond |
+| `request_id` | the id returned to the caller in the `X-Request-Id` response header, so a caller can quote it and find the exact line |
+| `user` | who the key belongs to (`adjuster` is the same value, kept for older readers); `null` when there was no valid key |
+| `role` | `adjuster`, `lead`, `agent`, or `null` |
+| `credential` | `valid`, `invalid` or `missing`. The key itself is never logged |
+| `action` | what was attempted, e.g. `claim.read`, `claim.documents.read`, `claims.list`, `policy.read`, `triage_result.write`, `decision.write`; `unrouted.<method>` for a route that does not exist |
+| `resource` | what it was attempted on, e.g. `claim:CLM-2024-1800`, `policy:POL-TXA-88000`, `claims:*` |
+| `method`, `path`, `status` | the request and the HTTP status |
+| `decision` | `allow` below 400, `deny` otherwise |
+| `reason` | why it was refused, e.g. `forbidden: claim is not assigned to you`, `ROLE_NOT_ALLOWED: ...`, `unauthorized`; `null` when allowed |
+| `client` | the caller's address |
+
+Authorisation is deterministic code in this server (`_principal`, `_can_see` and the role checks), run before any handler reads claim data and before any agent is involved. Every route except `GET /health` needs a valid key, for every method: a request with no key or a wrong key is `401` before the method or route is considered. `/health` returns only two counts and no claim data. Run `make rbac` for the short demo or `make two-user` for the full recorded two-user test (`evidence/11-two-user-access-test.txt`).

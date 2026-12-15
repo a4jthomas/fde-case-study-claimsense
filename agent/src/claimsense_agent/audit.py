@@ -81,7 +81,9 @@ class _FileLock:
                 fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 os.close(fd)
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
+                # Windows reports a lock file that another process is deleting right now as 'permission denied',
+                # not 'exists'. Both mean someone else holds or is releasing the lock: wait and retry.
                 try:
                     if time.time() - self.path.stat().st_mtime > _LOCK_STALE_SECONDS:
                         self.path.unlink(missing_ok=True)  # left behind by a crashed process

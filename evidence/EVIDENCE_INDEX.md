@@ -12,6 +12,7 @@ Real output captured by running the commands below on 2026-11-19 (Python 3.14, W
 | `06-tests.txt` | `python -m unittest discover` in `agent/` and `platform/api/` | 18 + 11 tests, all OK |
 | `07-rbac-two-adjusters.txt` | `python labs/rbac_demo.py` | same claim: alice 200, bob 403, audit log |
 | `08-routing-table-all-claims.txt` | pipeline over all 20 claims | category, coverage, queue and payable for every claim |
+| `11-two-user-access-test.txt` / `.json` | `python labs/two_user_access_test.py` | the same claim requested by alice (200) and bob (403): both full requests, both full responses, the audit line for each, and proof no agent or model ran for the refused user. Keys redacted |
 | `09-criteria-report.txt` | `python agent/tools/report.py --out evidence/09-criteria-report.txt` | A1 to A6 measured: 532 claims, 372 out-of-scope attempts, a lost-response retry storm. All pass; mock brain only |
 
 What is **not** evidenced: the `make` targets (no GNU make on this machine), the Postgres path (no Docker), any LLM brain (none built).
