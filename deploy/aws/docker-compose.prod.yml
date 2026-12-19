@@ -1,0 +1,96 @@
+# ClaimSense on ONE AWS server (EC2 or Lightsail). Run from the repo root on the server:
+#
+#   docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env up -d --build
+#
+# Only Caddy is reachable from the internet (ports 80 and 443). It terminates HTTPS and forwards to the
+# console. The API is NOT published: the console calls it over the private compose network, so claim data
+# is only reachable through a signed-in console session or from the server itself.
+#
+# The API keeps its state in files under /data, so run exactly ONE api container. Do not scale it out.
+name: claimsense
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: docker/api.Dockerfile
+    image: claimsense-api:prod
+    restart: unless-stopped
+    volumes:
+      - claimsense-data:/data     # API keys (hashed), audit log, recorded triage results
+    expose:
+      - "3200"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3200/api/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logging
+
+  web:
+    build:
+      context: ../..
+      dockerfile: docker/web.Dockerfile
+    image: claimsense-web:prod
+    restart: unless-stopped
+    environment:
+      CLAIMSENSE_API_URL: http://api:3200/api/v1
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "3100"
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"      # needed once, for the certificate challenge, and to redirect to HTTPS
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/aws/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/aws/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data          # the certificate: keep it, or you hit Let's Encrypt rate limits
+      - caddy-config:/config
+    depends_on:
+      - web
+    logging: *logging
+
+  # The triage agent. Not started by `up`; run it on demand (see deploy/aws/README.md):
+  #   docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env run --rm agent run --claim CLM-2024-1800 --brain bedrock --api --write
+  # No AWS keys here: boto3 uses the instance role. The ClaimSense key comes from your shell (CLAIMSENSE_API_KEY),
+  # never from a file in the image.
+  agent:
+    profiles: ["agent"]
+    build:
+      context: ../..
+      dockerfile: docker/agent.Dockerfile
+    image: claimsense-agent:prod
+    environment:
+      CLAIMSENSE_BASE_URL: http://api:3200/api/v1
+      CLAIMSENSE_API_KEY:                       # passed through from the shell when set
+      CLAIMSENSE_BEDROCK_MODEL: ${CLAIMSENSE_BEDROCK_MODEL:-us.anthropic.claude-haiku-4-5-20251001-v1:0}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      CLAIMSENSE_AUDIT_LOG: /data/agent-audit.jsonl
+    volumes:
+      - agent-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  claimsense-data:
+  agent-data:
+  caddy-data:
+  caddy-config:

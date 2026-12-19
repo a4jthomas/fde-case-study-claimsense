@@ -25,3 +25,8 @@ claimsense-engagement/milestone/tools/diagram.png
 
 # agent audit log (who engaged, results, tokens); keep, do not commit
 audit/
+
+# AWS deployment: server-side secrets and rendered policy files never get committed
+deploy/aws/.env
+deploy/aws/agent-keys.env
+deploy/aws/iam/*.rendered.json

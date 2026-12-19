@@ -16,6 +16,8 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 
 **Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) starts from a laptop with nothing installed (tools, getting the code from GitHub), then gives one command that runs every test and launches the console (`powershell -ExecutionPolicy Bypass -File .\run-all.ps1`), followed by the manual steps, with Docker (`docker compose up --build`) or without.
 
+**Host it on AWS with Amazon Bedrock:** [deploy/aws/README.md](deploy/aws/README.md) is a runbook for one small server (HTTPS front door, console, private API, Bedrock through an instance role, no stored AWS keys). The files have been syntax-checked but not yet run on AWS.
+
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
 
 **Audit log:** every agent operation (CLI and MCP) is recorded with who engaged, the triage result, the steps, the time and the token usage, in a tamper-evident file. See [docs/audit-log.md](docs/audit-log.md).

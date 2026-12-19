@@ -1,0 +1,23 @@
+# HTTPS front door. Caddy gets and renews a Let's Encrypt certificate for SITE_ADDRESS by itself.
+#
+# HTTPS is required, not optional: the console's sign-in cookie is marked Secure in production, so over plain
+# HTTP the browser drops it and sign-in appears to work but never sticks.
+#
+# Only the console is proxied. The API (web -> api:3200) stays on the private network on purpose.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	reverse_proxy web:3100
+}
