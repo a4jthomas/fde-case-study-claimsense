@@ -1,4 +1,4 @@
-"""Command line: ``claimsense-agent run|list|eval|audit``. Every run, list and eval is written to the audit log."""
+"""Command line: ``claimsense-agent run|list|eval|evaluate|audit``. Every run, list, eval and evaluate is written to the audit log."""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +6,7 @@ import json
 import sys
 import time
 
-from . import audit
+from . import audit, evaluator
 from .brain import BrainError, make_brain
 from .data import make_repo
 from .golden import run_suite
@@ -37,6 +37,14 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--min-pass", type=float, default=0.9)
     ev.add_argument("--brain", choices=["mock", "bedrock", "openai", "litellm"])
     ev.add_argument("--mock", action="store_true", help="alias for --brain mock")
+
+    nv = sub.add_parser("evaluate", help="score the wording of the recommendations and narratives (rule checks, negative controls, optional LLM judge)")
+    nv.add_argument("--suite", choices=["smoke", "golden"], default="golden")
+    nv.add_argument("--brain", choices=["mock", "bedrock", "openai", "litellm"], help="the brain whose output is evaluated (default mock)")
+    nv.add_argument("--mock", action="store_true", help="alias for --brain mock")
+    nv.add_argument("--judge", choices=["off", "litellm", "bedrock"], default="off", help="also score the wording 1-5 with a live model as judge (sends the recommendation text and computed facts to that provider)")
+    nv.add_argument("--json", metavar="PATH", help="write the full result as JSON")
+    nv.add_argument("-v", "--verbose", action="store_true", help="list every negative control")
 
     au = sub.add_parser("audit", help="inspect the audit log (verify the hash chain, summarize, show the latest records)")
     au.add_argument("action", choices=["verify", "summary", "tail"])
@@ -76,7 +84,8 @@ def main(argv: list[str] | None = None) -> int:
             print(cid)
         return record(0, event="operation", operation="list_claims", status="ok", backend=repo.backend, result={"count": len(ids)}, actor=audit.actor("cli", repo=repo))
 
-    op = "record_triage_result" if a.cmd == "run" and a.write else "triage_claim" if a.cmd == "run" else "run_golden_eval"
+    op = ("record_triage_result" if a.cmd == "run" and a.write else "triage_claim" if a.cmd == "run"
+          else "run_narrative_evaluation" if a.cmd == "evaluate" else "run_golden_eval")
     try:
         brain = make_brain("mock" if a.mock else a.brain)
     except BrainError as e:
@@ -122,6 +131,9 @@ def main(argv: list[str] | None = None) -> int:
             extra = {"result": audit.triage_result(sc), "trace_id": tracer.trace_id, "steps": tracer.spans, "rerun": rerun}
         return record(rc, event="triage", status=status, error=error, tokens=audit.tokens_of(brain), **base, **extra)
 
+    if a.cmd == "evaluate":
+        return _evaluate_command(a, brain, op, record)
+
     # eval
     res = run_suite(make_repo(False), a.suite, brain)
     print(f"brain={brain.name}")
@@ -135,6 +147,33 @@ def main(argv: list[str] | None = None) -> int:
               "adversarial_failed": res["adversarial_failed"], "gate": "PASS" if ok else "FAIL", "failed_cases": [f["id"] for f in res["failures"]]}
     return record(0 if ok else 1, event="eval", operation=op, status="ok", backend="csv", brain=brain.name, args=audit.sanitize_args(vars(a)),
                   result=result, tokens=audit.tokens_of(brain), actor=audit.actor("cli"))
+
+
+def _evaluate_command(a, brain, op: str, record) -> int:
+    judge = None
+    if a.judge != "off":
+        try:
+            judge = evaluator.Judge(make_brain(a.judge))
+        except BrainError as e:
+            print(f"JUDGE ERROR: {e}")
+            return record(4, event="evaluate", operation=op, status="error", error=f"JUDGE ERROR: {e}"[:300],
+                          args=audit.sanitize_args(vars(a)), actor=audit.actor("cli"))
+    res = evaluator.run_evaluation(make_repo(False), brain, suite=a.suite, judge=judge)
+    print(evaluator.format_report(res, verbose=a.verbose))
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as fh:
+            json.dump(evaluator.json_report(res), fh, indent=2, ensure_ascii=False, default=str)
+        print(f"wrote {a.json}")
+    rc = 0 if res["gate"] else 2 if res["judge_unreachable"] else 1
+    summary = evaluator.json_report(res)
+    result = {k: summary[k] for k in ("gate", "cases", "rule_pass_rate", "hard_failures", "controls_caught", "controls_total")}
+    if res["judge"]:
+        result["judge"] = {k: res["judge"][k] for k in ("name", "scored", "unscored", "passed", "pass_rate")}
+    tokens = audit.tokens_of(brain)
+    if judge is not None:
+        tokens = {k: tokens.get(k, 0) + audit.tokens_of(judge.brain).get(k, 0) for k in tokens}
+    return record(rc, event="evaluate", operation=op, status="ok", backend="csv", brain=brain.name, args=audit.sanitize_args(vars(a)),
+                  result=result, tokens=tokens, actor=audit.actor("cli"))
 
 
 def audit_write_ok():

@@ -63,26 +63,27 @@ if ($OnlyE2E) {
 # ---------------------------------------------------------------- tests, in order
 if (-not $SkipTests) {
   Push-Location "$root\agent"
-  Step "1/6 Agent unit tests"   { python -m unittest discover -s tests }
+  Step "1/7 Agent unit tests"   { python -m unittest discover -s tests }
   Pop-Location
 
   Push-Location "$root\platform\api"
-  Step "2/6 API unit tests"     { python -m unittest discover -s tests }
+  Step "2/7 API unit tests"     { python -m unittest discover -s tests }
   Pop-Location
 
-  Step "3/6 Two-user access test (same claim, two users)" { python "$root\labs\two_user_access_test.py" --no-write }
+  Step "3/7 Two-user access test (same claim, two users)" { python "$root\labs\two_user_access_test.py" --no-write }
 
   Push-Location "$root\agent"
   $env:PYTHONPATH = "src"
-  Step "4/6 Golden evaluation gate" { python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock }
+  Step "4/7 Golden evaluation gate" { python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock }
+  Step "5/7 Narrative evaluator (rule checks and negative controls)" { python -m claimsense_agent evaluate --mock --suite golden }
   Pop-Location
 
-  Step "5/6 Success-criteria report (A1-A6)" { python "$root\agent\tools\report.py" }
+  Step "6/7 Success-criteria report (A1-A6)" { python "$root\agent\tools\report.py" }
 
-  if ($SkipE2E) { Write-Host "`n=== 6/6 Console browser tests: skipped (-SkipE2E) ===" -ForegroundColor Yellow }
+  if ($SkipE2E) { Write-Host "`n=== 7/7 Console browser tests: skipped (-SkipE2E) ===" -ForegroundColor Yellow }
   else {
     Push-Location "$root\platform\web"
-    Step "6/6 Console browser tests" {
+    Step "7/7 Console browser tests" {
       npm install --no-audit --no-fund
       if ($LASTEXITCODE -eq 0) { npx playwright install chromium }
       if ($LASTEXITCODE -eq 0) { npm run test:e2e }

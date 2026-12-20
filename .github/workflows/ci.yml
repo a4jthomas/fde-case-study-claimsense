@@ -50,6 +50,12 @@ jobs:
           python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
           python -m claimsense_agent eval --suite smoke --min-pass 0.9 --mock
 
+      - name: Narrative evaluator (rule checks and negative controls, offline)
+        working-directory: agent
+        env:
+          PYTHONPATH: src
+        run: python -m claimsense_agent evaluate --mock --suite golden
+
       - name: Success-criteria report (A1 to A6)
         run: python agent/tools/report.py
 

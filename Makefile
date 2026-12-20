@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help agent eval smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help agent eval evaluate smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
@@ -24,6 +24,9 @@ tripwire: ## show the output guardrail blocking an uncited payment statement
 
 eval: ## the full golden gate (20 real + 12 adversarial cases)
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
+
+evaluate: ## score the wording of every recommendation: rule checks + negative controls (JUDGE=litellm adds the LLM judge)
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent evaluate --mock --suite golden $(if $(JUDGE),--judge $(JUDGE),)
 
 brain-check: ## ping Bedrock; if reachable, run the golden gate with the live brain (needs boto3 + aws.env)
 	$(PY) agent/tools/bedrock_check.py

@@ -140,6 +140,10 @@ class _PromptedBrain:
     def _complete(self, system: str, user: str) -> str:  # pragma: no cover - overridden
         raise NotImplementedError
 
+    def ask(self, system: str, user: str) -> str:
+        """One plain completion, for callers that bring their own prompt (the evaluator's judge)."""
+        return self._complete(system, user)
+
     def summarize(self, fields: dict[str, str]) -> str | None:
         if not fields:
             return None

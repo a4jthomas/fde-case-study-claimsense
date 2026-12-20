@@ -92,7 +92,7 @@ It should list the file. If it says it cannot find it, you are not in the reposi
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1
 ```
 
-This runs all six test steps in order (it stops at the first failure), builds and starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. The first run takes about five to ten minutes because it downloads the project's packages and a test browser (about 150 MB). Later runs take three to four minutes, mostly the browser tests.
+This runs all seven test steps in order (it stops at the first failure), builds and starts the API and the console, has the agent triage all 20 claims, and opens your browser at the login page with the `LEAD` key already filled in. Click **Sign in** to see all 20 claims as the `lead` role. The first run takes about five to ten minutes because it downloads the project's packages and a test browser (about 150 MB). Later runs take three to four minutes, mostly the browser tests.
 
 Windows may show a firewall prompt for Node.js or Python the first time. Allow it on private networks, or cancel; the console works either way on this computer.
 
@@ -110,7 +110,7 @@ Launch only, no tests:
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -SkipTests
 ```
 
-Run only the browser tests (step 5), no launch:
+Run only the browser tests (step 7), no launch:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -OnlyE2E
@@ -145,7 +145,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 183 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 221 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -176,7 +176,18 @@ cd ..
 
 Pass: `passed=32 pass_rate=100.0%`, `adversarial: 12/12 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
 
-### 5. The success-criteria report (A1 to A6)
+### 5. The narrative evaluator (is the wording right?)
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent evaluate --mock --suite golden
+cd ..
+```
+
+The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 32 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
+
+### 6. The success-criteria report (A1 to A6)
 
 ```powershell
 python agent/tools/report.py
@@ -184,7 +195,7 @@ python agent/tools/report.py
 
 Pass: a table where A1 to A6 all say `PASS`, ending in `OVERALL: PASS`.
 
-### 6. Console browser tests
+### 7. Console browser tests
 
 ```powershell
 cd platform/web
@@ -200,12 +211,13 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 183 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 221 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 55 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
-| 5 | Criteria report | `OVERALL: PASS` |
-| 6 | Browser tests | 14 passed |
+| 5 | Narrative evaluator | `EVALUATOR: PASS`, 12 of 12 negative controls caught |
+| 6 | Criteria report | `OVERALL: PASS` |
+| 7 | Browser tests | 14 passed |
 
 ---
 
@@ -390,6 +402,17 @@ python agent/tools/litellm_check.py
 ```
 
 Pass: `model answered`, then `cases=32 passed=32`, `adversarial: 12/12` and `LIVE GATE: PASS` (verified twice with `gpt-4o-mini` through the proxy). Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this. The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
+
+**Evaluate a live model's wording, with an LLM judge** (about 130 model calls, a few cents; it sends the recommendation text, the claim text and the computed facts to your provider). From the repository root:
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent evaluate --brain litellm --judge litellm
+cd ..
+```
+
+It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. **A failing result is a finding, not a bug in the command:** the first run against `gpt-4o-mini` failed on 10 of 32 cases because the model reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered". The record is in [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt). Add `--json result.json` to keep every case's text and scores.
 
 ---
 

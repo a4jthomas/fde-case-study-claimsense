@@ -39,7 +39,7 @@ _LOCK_STALE_SECONDS = 30
 _LOCK_WAIT_SECONDS = 5
 
 # Arguments that may be written to the log, and how long a string may be. Anything else is dropped.
-_LOGGED_ARGS = ("claim_id", "brain", "include_trace", "suite", "min_pass", "write", "api")
+_LOGGED_ARGS = ("claim_id", "brain", "include_trace", "suite", "min_pass", "judge", "write", "api")
 
 
 class AuditError(Exception):

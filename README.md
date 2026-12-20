@@ -7,6 +7,7 @@ One codebase: a **claims data platform**, a **triage agent**, a **governed REST 
 ```bash
 make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 20 real + 12 adversarial cases
+make evaluate # narrative evaluator: scores the wording, with negative controls
 make test    # 45 unit tests (agent + API)
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
@@ -17,6 +18,8 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 **Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) starts from a laptop with nothing installed (tools, getting the code from GitHub), then gives one command that runs every test and launches the console (`powershell -ExecutionPolicy Bypass -File .\run-all.ps1`), followed by the manual steps, with Docker (`docker compose up --build`) or without.
 
 **Host it on AWS with Amazon Bedrock:** [deploy/aws/README.md](deploy/aws/README.md) is a runbook for one small server (HTTPS front door, console, private API, Bedrock through an instance role, no stored AWS keys). The files have been syntax-checked but not yet run on AWS.
+
+**Evaluator:** besides the golden gate (which checks decisions), an evaluator scores the *wording* of every recommendation and model summary: rule checks, negative controls and an optional LLM judge. Run `make evaluate`; details in [docs/evaluator.md](docs/evaluator.md).
 
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
 
@@ -70,6 +73,7 @@ evidence/     real captured output of the runs above
 | `make agent CLAIM=CLM-2024-1873` | triage one claim, full trace |
 | `make tripwire` | show the output guardrail blocking an uncited payment statement |
 | `make eval` / `make smoke` | golden gate / 20 real claims only |
+| `make evaluate` | narrative evaluator: rule checks and negative controls on the wording (`JUDGE=litellm` adds an LLM judge) |
 | `make web-test` | 14 Playwright browser tests for the console, against a throwaway API |
 | `make report-live` | the same report with the live Bedrock brain on A1 to A4; says INCONCLUSIVE if the model never answers |
 | `make report` | measure success criteria A1 to A6 and print one table (see `agent/tools/report.py`) |
