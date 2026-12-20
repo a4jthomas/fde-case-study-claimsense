@@ -329,7 +329,8 @@ def main(argv: list[str] | None = None, brain=None) -> int:
     if a.fuzz is None:
         a.fuzz = 100 if brain.live else 500
     if brain.live:
-        print(f"Live brain: {brain.name}. Up to {(len(load_golden()["cases"]) + a.fuzz) * 2} model calls; this takes a few minutes and costs a little.")
+        n_golden = len(load_golden()["cases"])
+        print(f"Live brain: {brain.name}. Up to {(n_golden + a.fuzz) * 2} model calls; this takes a few minutes and costs a little.")
 
     repo = CsvRepo()
     golden = golden_runs(repo, brain)
