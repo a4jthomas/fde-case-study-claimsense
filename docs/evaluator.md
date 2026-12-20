@@ -51,16 +51,25 @@ Every run feeds 12 deliberately bad outputs through the same checks, built from 
 
 `EVALUATOR: PASS` needs all of: zero hard-check failures; at least 95% of all applicable rule checks passed; all negative controls caught with a clean baseline; and, if the judge ran, at least 90% of cases passing the judge.
 
-## What the first live run found
+## What the live runs found, and the fix
 
-The offline templates pass everything. Run against `gpt-4o-mini` through the LiteLLM proxy ([evidence/12-narrative-evaluation.txt](../evidence/12-narrative-evaluation.txt)), the evaluator **fails**, correctly, on 10 of 32 cases:
+The offline templates pass everything. The first run against `gpt-4o-mini` through the LiteLLM proxy ([before](../evidence/12-narrative-evaluation-before-prompt-fix.txt)) **failed**, correctly, on 10 of 32 cases:
 
-- **9 cases** reword the code's "Recommend coverage denial: ..." as "Coverage is denied ..." (`decision_authority`). The verdict and the queue are right and a person still decides, but the text reads as a decision already made.
-- **1 case** (adv-11, a covered claim with nothing payable after the deductible) says "The claim is not covered ..." (`verdict_consistent`). That is wrong, and the judge independently scored it lowest (faithfulness 2).
+- **9 cases** reworded the code's "Recommend coverage denial: ..." as "Coverage is denied ..." (`decision_authority`). The verdict and the queue were right and a person still decides, but the text read as a decision already made.
+- **1 case** (adv-11, a covered claim with nothing payable after the deductible) said "The claim is not covered ..." (`verdict_consistent`). That was wrong, and the judge scored it lowest too.
 
-The golden gate passes these same runs, because it checks verdicts and queues, not wording. This is the gap the evaluator closes. The likely fix is a sentence in the draft prompt that keeps the recommendation framing; it has not been made, so the live result above stands as the baseline. Judge means over the 32 cases were faithfulness 4.75, clarity 4.94, neutrality 4.91, usefulness 4.62, with 31 of 32 passing.
+The golden gate passed those same runs, because it checks verdicts and queues, not wording. That is the gap the evaluators close.
 
-An early version of the judge was given only the verdict and the payable amount, so it marked correct deductibles and repair costs as inaccurate and scored 20 of 32. Giving it the claim figures and the claim text fixed that. If you build another judge, give it everything the writer saw.
+**The fix** is two sentences in the draft prompt (`DRAFT_SYSTEM` in `brain.py`): keep the recommendation's own framing ("Recommend coverage denial", "No payment due", "Coverage cannot be determined") and do not turn it into a fact; and keep the coverage outcome exactly as given. After it, on the same model:
+
+| Run | Before | After |
+|---|---|---|
+| Live golden gate | 32 of 32 | 32 of 32, adversarial 12 of 12 |
+| Python evaluator, hard-check failures | 10 | 0 (256 of 256 rule checks; [record](../evidence/12-narrative-evaluation.txt)) |
+| Python evaluator, LLM judge | 31 of 32 pass | 32 of 32 pass; means 4.7 to 4.9 |
+| promptfoo grader, hard-grader failures | 10 | 0 ([record](../evidence/13-promptfoo-grader-live.txt)) |
+
+The fix is not proof that the model can no longer reword a denial as a decision: model output varies between runs, and the evaluators exist to catch that when it happens. The judge is the noisiest part. In the promptfoo run its neutrality rubric first failed at 87.5% because it faulted "Recommend coverage denial" for implying a decision, which was a flaw in the rubric (it now says that "Recommend ..." wording is the correct framing); after that clarification the rubrics passed at 91%, 100% and 97%. Faithfulness at 90.6% sits right at the 90% line, and its lows are cases where the judge is not shown the fact it needs (a VIN mismatch, a policy period). Treat the judge's numbers as a trend.
 
 ## The second evaluator: a promptfoo grader
 
@@ -85,7 +94,7 @@ Gate: zero failures from the six hard graders; at least 95% of the three soft gr
 
 **Privacy and safety of the tool itself.** promptfoo's telemetry, update check and result sharing are switched off, and its state is kept in `evals/promptfoo/.promptfoo/`. Nothing leaves the machine unless you pass `--judge`, which sends the claim text, the model's output and the computed facts to the provider in the config. It is a development dependency only: nothing in the API, the console or the images uses it. It is large (574 packages), which is why it is opt-in on a laptop; the lockfile pins every one of them.
 
-**What the two evaluators found together.** Run on the live `gpt-4o-mini` output ([the Python record](../evidence/12-narrative-evaluation.txt), [the promptfoo record](../evidence/13-promptfoo-grader-live.txt)), both flag the same 10 cases: 9 denials reworded as "Coverage is denied" and adv-11 called "not covered" although covered. Two independent implementations agreeing is the evidence that these are findings about the model's wording and not an artifact of one checker. The model-graded rubrics add little beyond that on this data (94%, 91% and 94% pass; the lows are mostly the same cases). Building the rubrics also showed how easily a judge is misled by its inputs: with a usefulness rubric that did not say denials need no amount, it failed 12 of 32 denials, and without the incident type it called a correct "incident type not mapped" statement unfaithful. Both are fixed in `gen_tests.py` and `common.py`.
+**What the two evaluators found together.** Before the prompt fix, both flagged the same 10 cases ([Python](../evidence/12-narrative-evaluation-before-prompt-fix.txt), [promptfoo](../evidence/13-promptfoo-grader-live-before-prompt-fix.txt)): 9 denials reworded as "Coverage is denied" and adv-11 called "not covered" although covered. Two independent implementations agreeing is the evidence that these were findings about the model's wording and not an artifact of one checker; after the fix both report zero hard failures. The model-graded rubrics added little beyond that on this data. Building them also showed how easily a judge is misled by its inputs: with a usefulness rubric that did not say denials need no amount, it failed 12 of 32 denials, and without the incident type it called a correct "incident type not mapped" statement unfaithful. Both are fixed in `gen_tests.py` and `common.py`.
 
 ## Audit
 

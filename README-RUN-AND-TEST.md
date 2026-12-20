@@ -415,7 +415,7 @@ Pass: the banner shows `brain=litellm:openai/gpt-4o-mini`, a `narrative:` line w
 python agent/tools/litellm_check.py
 ```
 
-Pass: `model answered`, then `cases=32 passed=32`, `adversarial: 12/12` and `LIVE GATE: PASS` (verified twice with `gpt-4o-mini` through the proxy). Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this. The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
+Pass: `model answered`, then `cases=32 passed=32`, `adversarial: 12/12` and `LIVE GATE: PASS` (verified twice with `gpt-4o-mini` through the proxy). Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this, and to keep a recommendation worded as a recommendation ("Recommend coverage denial") rather than a decision ("Coverage is denied"). The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
 
 **Evaluate a live model's wording, with an LLM judge** (about 130 model calls, a few cents; it sends the recommendation text, the claim text and the computed facts to your provider). From the repository root:
 
@@ -426,7 +426,7 @@ python -m claimsense_agent evaluate --brain litellm --judge litellm
 cd ..
 ```
 
-It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. **A failing result is a finding, not a bug in the command:** the first run against `gpt-4o-mini` failed on 10 of 32 cases because the model reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered". The record is in [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt). Add `--json result.json` to keep every case's text and scores.
+It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified with `gpt-4o-mini`: 256 of 256 rule checks, judge 32 of 32; [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt)). **A failing result is a finding, not a bug in the command:** before the draft prompt was changed, the same model failed on 10 of 32 cases because it reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered" ([the earlier record](evidence/12-narrative-evaluation-before-prompt-fix.txt)). Model output varies, so an occasional failure is possible. Add `--json result.json` to keep every case's text and scores.
 
 To grade the same live model with promptfoo's graders and its model-graded rubrics (about 190 calls, a few cents; it sends the claim text, the model's output and the computed facts to your provider):
 
@@ -434,7 +434,7 @@ To grade the same live model with promptfoo's graders and its model-graded rubri
 python evals/promptfoo/gate.py --judge
 ```
 
-The promptfoo grader reaches the same 10 hard failures through its own JavaScript graders and adds model-graded rubrics (about 94%, 91% and 94% pass). Its record is in [evidence/13-promptfoo-grader-live.txt](evidence/13-promptfoo-grader-live.txt).
+Pass: `hard-grader failures: 0` and `PROMPTFOO GRADER: PASS` (verified with `gpt-4o-mini`; the rubrics passed at 91%, 100% and 97%, and the model-graded part is the noisiest: [evidence/13-promptfoo-grader-live.txt](evidence/13-promptfoo-grader-live.txt)). Before the prompt change it reached the same 10 hard failures as the Python evaluator through its own JavaScript graders ([the earlier record](evidence/13-promptfoo-grader-live-before-prompt-fix.txt)).
 
 ---
 

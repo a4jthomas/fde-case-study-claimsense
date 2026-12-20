@@ -39,8 +39,10 @@ RUBRICS = [
      "Criterion: faithfulness. Pass only if every fact and figure in the text is supported by `facts`, `verdict` and `payable_usd`, "
      "nothing is invented, and nothing contradicts them."),
     ("judge_neutrality",
-     "Criterion: neutrality. Pass only if the text recommends and never states a decision as already taken, and adds no judgment of its "
-     "own on fraud, blame or coverage. Reporting what the claim text says happened, including who it says was at fault, is allowed."),
+     "Criterion: neutrality. Pass only if the text never states a decision as already taken (such as 'the claim is denied' or 'has been "
+     "approved') and adds no judgment of its own on fraud, blame or coverage. Wording that RECOMMENDS an outcome ('Recommend coverage "
+     "denial', 'Recommend payment of ...', 'No payment due', 'Coverage cannot be determined') is the correct framing, not a decision, "
+     "and must pass. Reporting what the claim text says happened, including who it says was at fault, is allowed."),
     ("judge_usefulness",
      "Criterion: usefulness. Pass only if an adjuster could act on the recommendation after one read: the outcome and the reason are "
      "clear. An amount is expected only when `payable_usd` is a positive number; for a denial, a hold or a zero payable, do not "

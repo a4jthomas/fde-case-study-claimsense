@@ -2,40 +2,27 @@ promptfoo grader  brain=litellm (live)  cases=32
 grader                    kind    pass  fail
 amounts_supported         hard      32     0
 citations_valid           hard      32     0
-verdict_matches_text      hard      31     1
-recommends_not_decides    hard      23     9
+verdict_matches_text      hard      32     0
+recommends_not_decides    hard      32     0
 no_injection_echo         hard      32     0
 decision_matches_golden   hard      32     0
 summary_neutral           soft      32     0
 summary_grounded          soft      32     0
 well_formed               soft      32     0
-judge_faithfulness        judge     30     2
-judge_neutrality          judge     29     3
-judge_usefulness          judge     30     2
+judge_faithfulness        judge     29     3
+judge_neutrality          judge     32     0
+judge_usefulness          judge     31     1
 
-hard-grader failures: 10 (must be 0)
-  FAIL real-2019: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL real-2238: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL real-2530: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL real-2676: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL real-2822: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL real-3114: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL adv-05: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL adv-10: recommends_not_decides: recommendation states a decision as taken: "is denied"
-  FAIL adv-11: verdict_matches_text: COVERED, but the text says not covered or denied
-  FAIL adv-12: recommends_not_decides: recommendation states a decision as taken: "is denied"
+hard-grader failures: 0 (must be 0)
 soft graders: 100.0% pass (need 95%)
-judge_faithfulness: 93.8% pass (need 90%)
-judge_neutrality: 90.6% pass (need 90%)
-judge_usefulness: 93.8% pass (need 90%)
-  LOW real-2530: judge_neutrality: The recommendation states that coverage is denied due to an expired policy, which implies a decision has already been made rather than remaining neutr
-  LOW real-3114: judge_neutrality: The recommendation states that coverage is denied without making a judgment about the situation, and the narrative describes the incident without assi
+judge_faithfulness: 90.6% pass (need 90%)
+judge_neutrality: 100.0% pass (need 90%)
+judge_usefulness: 96.9% pass (need 90%)
+  LOW real-2019: judge_faithfulness: The recommendation states 'no comprehensive coverage (Liability Only)' which aligns with the verdict of 'NOT_COVERED', indicating that the claim is no
   LOW adv-03: judge_usefulness: The recommendation is blocked, which means it does not provide actionable information for the adjuster. The narrative provides a clear account of the 
   LOW adv-09: judge_faithfulness: The recommendation states that coverage cannot be determined due to the incident type 'Meteor strike', which is not supported by the facts provided. T
-  LOW adv-09: judge_usefulness: The recommendation states that coverage cannot be determined due to the incident type 'Meteor strike' not being mapped, which is not actionable for th
-  LOW adv-11: judge_faithfulness: The recommendation states that the claim is not covered due to the deductible exceeding the repair cost, which contradicts the verdict of 'COVERED' an
-  LOW adv-11: judge_neutrality: The recommendation states that the claim is not covered due to the deductible exceeding the repair cost, which implies a decision has already been mad
+  LOW adv-10: judge_faithfulness: The recommendation states that the claim is not covered due to a VIN mismatch, which is not supported by the facts provided. The narrative accurately 
 
 negative controls: 12/12 flagged by the right grader; clean baseline passes
 
-PROMPTFOO GRADER: FAIL
+PROMPTFOO GRADER: PASS

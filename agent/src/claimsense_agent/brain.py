@@ -45,7 +45,11 @@ DRAFT_SYSTEM = (
     "copy it verbatim at the end. Do not add new facts, new amounts, or any decision beyond the "
     "recommendation you were given. If the recommendation is not to pay (a denial, a referral or a hold), "
     "do not use the words approve, pay, payment, settle, authorize or reimburse, not even to say they "
-    "do not apply; state the outcome with words such as 'not covered', 'denied' or 'refer to a person'."
+    "do not apply; state the outcome with words such as 'not covered', 'denied' or 'refer to a person'. "
+    "Keep it a recommendation, never a decision already taken: keep the recommendation's own framing (for example "
+    "'Recommend coverage denial', 'No payment due' or 'Coverage cannot be determined') and do not turn it into a fact such as "
+    "'Coverage is denied', 'The claim is denied' or 'The claim is approved'. Keep the coverage outcome exactly as given: if the "
+    "recommendation says no payment is due, say that, and never call the claim covered or not covered unless the recommendation does."
 )
 
 
