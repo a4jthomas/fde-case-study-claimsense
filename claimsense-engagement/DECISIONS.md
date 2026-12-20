@@ -38,6 +38,13 @@ Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 - **Owner:** Forgepoint FDE team
 - **Revisit when:** The client supplies real adjudicated claims to label against
 
+## 2026-12-20 - Golden set grown to 175 cases with an independent oracle; poisoned documents added
+- **Decision:** Grow the golden set from 32 to 175 cases (the 20 seed claims, 82 generated `synthetic` cases, 73 `adversarial`, 41 of those poisoning a claim document). The generated cases are labeled by `oracle()` in `golden_build.py`, a re-implementation of the written rules that imports nothing from the pipeline. The builder refuses to write fewer than 150 cases or a set with no poisoned document.
+- **Why:** The 2026-11-19 entry rejected generating 150 cases because they would only test our own assumptions. Two things changed: a second, independent implementation of the rules now labels the generated cases (a disagreement with the pipeline is a bug in one of the two), and the old set had no injection in a document, although documents are a real route for it.
+- **Alternatives considered:** Keep 32 (rejected: no boundary or evidence coverage and no poisoned document). Label generated cases by running the pipeline (rejected: circular).
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** The client supplies real adjudicated claims. The set is still labeled by the team that wrote the rules, so it proves the rules run as written, not that they are right.
+
 ## 2026-11-19 - REST API with scope enforced server-side, no web console in v0.1
 - **Decision:** A standard-library REST API with per-adjuster scope and an audit log is the only platform surface. No Ops Console.
 - **Why:** The agent needs a governed door to prove RBAC (the same request gives a 200 for the assigned adjuster and a 403 for another). A console adds a Node toolchain and no new evidence for that.

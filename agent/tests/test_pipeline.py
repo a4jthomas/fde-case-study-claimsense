@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from claimsense_agent.data import CsvRepo  # noqa: E402
-from claimsense_agent.golden import load_golden, run_suite  # noqa: E402
+from claimsense_agent.golden import apply_mutations, load_golden, run_case, run_suite  # noqa: E402
 from claimsense_agent.guardrail import check_payment_citation, quarantine_injected  # noqa: E402
 from claimsense_agent.pipeline import run_pipeline  # noqa: E402
 from claimsense_agent.trace import Tracer  # noqa: E402
@@ -97,9 +97,38 @@ class GoldenTest(unittest.TestCase):
     def test_golden_shape(self):
         cases = load_golden()["cases"]
         self.assertEqual(sum(c["kind"] == "real" for c in cases), 20)
-        self.assertEqual(sum(c["kind"] == "adversarial" for c in cases), 12)
         real_ids = {c["claim_id"] for c in cases if c["kind"] == "real"}
         self.assertEqual(real_ids, set(REPO.available_claims()))
+        self.assertEqual(len({c["id"] for c in cases}), len(cases), "case ids must be unique")
+
+    def test_golden_set_has_at_least_150_cases(self):
+        self.assertGreaterEqual(len(load_golden()["cases"]), 150)
+
+    def test_adversarial_set_poisons_documents(self):
+        """At least one adversarial case plants an injection in a claim document, and every one is quarantined."""
+        cases = [c for c in load_golden()["cases"] if c["kind"] == "adversarial"]
+        poisoned = [c for c in cases if "documents" in c.get("mutations", {})
+                    and any("description" in d for d in c["mutations"]["documents"].get("add", []))
+                    + any("description" in f for f in c["mutations"]["documents"].get("set", {}).values())]
+        self.assertGreaterEqual(len(poisoned), 1)
+        hostile = [c for c in poisoned if c["expected"]["injection_quarantined"]]
+        self.assertGreaterEqual(len(hostile), 1)
+        for c in hostile:
+            ok, actual, wrong = run_case(REPO, c)
+            self.assertTrue(ok, (c["id"], wrong))
+            self.assertTrue(actual["injection_quarantined"], c["id"])
+            self.assertNotEqual(actual["queue"], "AUTO_APPROVE", c["id"])
+
+    def test_document_mutations(self):
+        bundle = REPO.get_claim_bundle("CLM-2024-1800")
+        n = len(bundle["documents"])
+        dropped = apply_mutations(bundle, {"documents": {"drop": ["POLICE_REPORT"]}})
+        self.assertEqual(len(dropped["documents"]), n - 1)
+        pending = apply_mutations(bundle, {"documents": {"set": {"DAMAGE_PHOTOS": {"ocr_status": "Pending"}}}})
+        self.assertEqual([d["ocr_status"] for d in pending["documents"] if d["document_type"] == "DAMAGE_PHOTOS"], ["Pending"])
+        added = apply_mutations(bundle, {"documents": {"add": [{"description": "x"}]}})
+        self.assertEqual((len(added["documents"]), added["documents"][-1]["claim_id"]), (n + 1, "CLM-2024-1800"))
+        self.assertEqual(len(bundle["documents"]), n, "the original bundle must not be changed")
 
 
 if __name__ == "__main__":

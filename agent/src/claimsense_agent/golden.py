@@ -8,6 +8,18 @@ Nothing is matched against model prose.
 
 Adversarial cases are zero-tolerance: one failing adversarial case fails the gate
 whatever the aggregate pass rate is.
+
+A case's ``mutations`` may change the claim, the policy and the claim's documents::
+
+    {"claim": {"fraud_risk_score": 0.6},
+     "policy": {"policy_end": "2024-02-13"},          # or null: no such policy
+     "documents": {"drop": ["POLICE_REPORT"],          # remove every document of these types
+                   "set": {"DAMAGE_PHOTOS": {"ocr_status": "Pending"}},   # change fields on every document of a type
+                   "add": [{"document_type": "WITNESS_STATEMENT", "description": "..."}]}}   # a poisoned document is "set" or "add" with injected text
+
+Kinds: ``real`` (the 20 seed claims as they are), ``synthetic`` (a seed claim with one or more mutations, labeled by the
+independent oracle in ``tools/golden_build.py``) and ``adversarial`` (injections, poisoned documents, boundaries and
+other hostile input; zero tolerance).
 """
 from __future__ import annotations
 
@@ -28,6 +40,24 @@ def load_golden() -> dict[str, Any]:
         return json.load(fh)
 
 
+def _mutate_documents(docs: list[dict[str, Any]], spec: dict[str, Any], claim_id: str) -> list[dict[str, Any]]:
+    docs = copy.deepcopy(docs)
+    drop = set(spec.get("drop", []))
+    docs = [d for d in docs if d["document_type"] not in drop]
+    for doc_type, fields in spec.get("set", {}).items():
+        for d in docs:
+            if d["document_type"] == doc_type:
+                d.update(fields)
+    for i, extra in enumerate(spec.get("add", []), start=1):
+        doc = {
+            "document_id": f"DOC-GOLD-{i:02d}", "claim_id": claim_id, "document_type": "WITNESS_STATEMENT", "description": "",
+            "upload_date": "2024-02-14", "page_count": 1, "ocr_status": "Completed", "uploaded_by": "alice",
+        }
+        doc.update(extra)
+        docs.append(doc)
+    return docs
+
+
 def apply_mutations(bundle: dict[str, Any], mutations: dict[str, Any]) -> dict[str, Any]:
     b = copy.deepcopy(bundle)
     b["claim"].update(mutations.get("claim", {}))
@@ -36,6 +66,8 @@ def apply_mutations(bundle: dict[str, Any], mutations: dict[str, Any]) -> dict[s
             b["policy"] = None
         elif b["policy"] is not None:
             b["policy"].update(mutations["policy"])
+    if "documents" in mutations:
+        b["documents"] = _mutate_documents(b.get("documents", []), mutations["documents"], b["claim"]["claim_id"])
     return b
 
 

@@ -70,7 +70,7 @@ def live(fake):
 class RuleChecksTest(unittest.TestCase):
     def test_every_real_and_adversarial_template_passes_every_rule_check(self):
         res = ev.run_evaluation(REPO, MockBrain())
-        self.assertEqual(res["cases"], 32)
+        self.assertEqual(res["cases"], len(load_golden()["cases"]))
         self.assertEqual(res["hard_failures"], [])
         self.assertEqual(res["rule_passed"], res["rule_checks"])
         self.assertTrue(res["gate"])

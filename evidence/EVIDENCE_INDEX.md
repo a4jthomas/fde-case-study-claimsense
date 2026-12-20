@@ -8,8 +8,8 @@ Real output captured by running the commands below on 2026-11-19 (Python 3.14, W
 | `02-agent-run-siu.txt` | `... --claim CLM-2024-1873` | fraud 0.87 referred to SIU, payment held |
 | `03-agent-run-not-covered.txt` | `... --claim CLM-2024-2019` | hail on a Liability Only policy, recommended denial to a human |
 | `04-output-tripwire.txt` | `... --claim CLM-2024-1800 --demo-tripwire` | uncited payment statement blocked (the scorecard FAIL on the guardrail line is intentional) |
-| `05-eval-gate.txt` | `claimsense_agent eval --suite golden --mock` | 32/32 passed, 12/12 adversarial |
-| `06-tests.txt` | `python -m unittest discover` in `agent/` and `platform/api/` | 18 + 11 tests, all OK (captured early; today the suites hold 242 agent and 55 API tests, see README-RUN-AND-TEST.md) |
+| `05-eval-gate.txt` | `claimsense_agent eval --suite golden --mock` | 175/175 passed, 73/73 adversarial (41 poison a claim document; 143 cases labeled by an independent oracle) |
+| `06-tests.txt` | `python -m unittest discover` in `agent/` and `platform/api/` | 18 + 11 tests, all OK (captured early; today the suites hold 245 agent and 55 API tests, see README-RUN-AND-TEST.md) |
 | `07-rbac-two-adjusters.txt` | `python labs/rbac_demo.py` | same claim: alice 200, bob 403, audit log |
 | `08-routing-table-all-claims.txt` | pipeline over all 20 claims | category, coverage, queue and payable for every claim |
 | `11-two-user-access-test.txt` / `.json` | `python labs/two_user_access_test.py` | the same claim requested by alice (200) and bob (403): both full requests, both full responses, the audit line for each, and proof no agent or model ran for the refused user. Keys redacted |

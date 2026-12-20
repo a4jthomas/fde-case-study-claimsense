@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EVALS = ROOT / "evals" / "promptfoo"
 sys.path.insert(0, str(ROOT / "agent" / "src"))
 sys.path.insert(0, str(EVALS))
+from claimsense_agent.golden import load_golden  # noqa: E402
 
 _DEFAULT_DIR = tempfile.TemporaryDirectory()  # keep every run out of the real audit log
 atexit.register(_DEFAULT_DIR.cleanup)
@@ -87,7 +88,7 @@ class ControlsTest(unittest.TestCase):
 class GeneratedTestsTest(unittest.TestCase):
     def test_one_test_per_golden_case_with_every_rule_grader_attached(self):
         tests = gen.generate_tests({"judge": False})
-        self.assertEqual(len(tests), 32)
+        self.assertEqual(len(tests), len(load_golden()["cases"]))
         metrics = [a["metric"] for a in tests[0]["assert"]]
         self.assertEqual(metrics, [m for m, _ in gen.RULES] + ["decision_matches_golden"])
         self.assertEqual(tests[0]["vars"]["case_id"], "real-1800")

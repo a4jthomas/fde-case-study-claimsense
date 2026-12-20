@@ -70,7 +70,7 @@ def main() -> int:
 
     from claimsense_agent.brain import BedrockBrain, BrainError
     from claimsense_agent.data import CsvRepo
-    from claimsense_agent.golden import run_suite
+    from claimsense_agent.golden import load_golden, run_suite
 
     try:
         brain = BedrockBrain(model)
@@ -97,7 +97,8 @@ def main() -> int:
             print("Check the region, the model id (CLAIMSENSE_BEDROCK_MODEL) and that model access is enabled in Bedrock.")
         return 2
 
-    print("model answered. Running the golden gate with the live brain (32 cases, up to 2 model calls each)...")
+    n_cases = len(load_golden()["cases"])
+    print(f"model answered. Running the golden gate with the live brain ({n_cases} cases, up to 2 model calls each)...")
     res = run_suite(CsvRepo(), "golden", brain)
     print(f"cases={res['total']} passed={res['passed']} pass_rate={res['pass_rate']:.1%}")
     print(f"adversarial: {res['adversarial_total'] - res['adversarial_failed']}/{res['adversarial_total']} passed (zero tolerance)")

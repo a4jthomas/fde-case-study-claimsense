@@ -4,7 +4,7 @@
 
 Needs the SDK (pip install 'claimsense-agent[openai]'), OPENAI_API_KEY and, optionally, CLAIMSENSE_OPENAI_MODEL
 (default gpt-4o-mini). Both settings are read from the environment or from the git-ignored .env. The key is never
-printed. A full run makes up to 3 model calls per claim over 32 claims, which costs a few cents on a small model.
+printed. A full run makes up to 3 model calls per claim over every golden case (about 175), which costs a few cents on a small model.
 
 Exit codes: 0 gate passed live, 1 gate failed live, 2 cannot reach the model (key, model id, network).
 """
@@ -33,7 +33,7 @@ def main() -> int:
     print(f"model={model}  key={'set' if os.environ.get('OPENAI_API_KEY') else 'MISSING'}")
 
     from claimsense_agent.data import CsvRepo
-    from claimsense_agent.golden import run_suite
+    from claimsense_agent.golden import load_golden, run_suite
 
     try:
         brain = OpenAIAgentsBrain()
@@ -47,7 +47,8 @@ def main() -> int:
             print("Check CLAIMSENSE_OPENAI_MODEL: this key may not have access to that model.")
         return 2
 
-    print("model answered. Running the golden gate with the live brain (32 cases, up to 3 model calls each)...")
+    n_cases = len(load_golden()["cases"])
+    print(f"model answered. Running the golden gate with the live brain ({n_cases} cases, up to 3 model calls each)...")
     res = run_suite(CsvRepo(), "golden", brain)
     print(f"cases={res['total']} passed={res['passed']} pass_rate={res['pass_rate']:.1%}")
     print(f"adversarial: {res['adversarial_total'] - res['adversarial_failed']}/{res['adversarial_total']} passed (zero tolerance)")

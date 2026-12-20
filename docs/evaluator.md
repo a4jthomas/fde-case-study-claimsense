@@ -53,7 +53,7 @@ Every run feeds 12 deliberately bad outputs through the same checks, built from 
 
 ## What the live runs found, and the fix
 
-The offline templates pass everything. The first run against `gpt-4o-mini` through the LiteLLM proxy ([before](../evidence/12-narrative-evaluation-before-prompt-fix.txt)) **failed**, correctly, on 10 of 32 cases:
+The offline templates pass everything. The first run against `gpt-4o-mini` through the LiteLLM proxy ([before](../evidence/12-narrative-evaluation-before-prompt-fix.txt)) **failed**, correctly, on 10 of 32 cases (the golden set had 32 cases then; it has 175 now, and the live runs below have not been repeated on it):
 
 - **9 cases** reworded the code's "Recommend coverage denial: ..." as "Coverage is denied ..." (`decision_authority`). The verdict and the queue were right and a person still decides, but the text read as a decision already made.
 - **1 case** (adv-11, a covered claim with nothing payable after the deductible) said "The claim is not covered ..." (`verdict_consistent`). That was wrong, and the judge scored it lowest too.
@@ -76,7 +76,7 @@ The fix is not proof that the model can no longer reword a denial as a decision:
 `evals/promptfoo/` grades the same wording with [promptfoo](https://www.promptfoo.dev) (pinned to 0.128.0 by a lockfile). It is a second opinion, not a copy:
 
 - **Separate graders in another language.** The rule graders are in `graders.js` and were written from the spec above. They never import the Python evaluator, and the provider hands them raw figures and claim text, so everything derived (what amounts are allowed, which coverage is in force) is worked out again in JavaScript. If the two evaluators disagree on a case, one of them has a bug or a blind spot.
-- **Native promptfoo.** `provider.py` runs the pipeline for one golden case; `gen_tests.py` builds the 32 tests with their assertions; `promptfooconfig*.yaml` are ordinary promptfoo configs, so `npx promptfoo view` shows the results in its own report UI.
+- **Native promptfoo.** `provider.py` runs the pipeline for one golden case; `gen_tests.py` builds one test per golden case (175) with their assertions; `promptfooconfig*.yaml` are ordinary promptfoo configs, so `npx promptfoo view` shows the results in its own report UI.
 - **Nine rule graders:** the Python evaluator's eight, plus `decision_matches_golden` (the verdict, queue and payable against the label, the same fields the golden gate checks). Same hard and soft split.
 - **Negative controls.** The same 12 bad outputs, each of which must be flagged by the grader named for it, plus a clean baseline that must pass. `gate.py` fails if any is missed.
 - **Model-graded rubrics** (`--judge`): faithfulness, neutrality and usefulness through promptfoo's `llm-rubric`, each case passing or failing per rubric. The grader model is set in `promptfooconfig.judge.yaml` (by default your LiteLLM proxy from `.env`). Each rubric must pass on at least 90% of cases.
@@ -104,4 +104,4 @@ Each `evaluate` run is one audit record (`operation: run_narrative_evaluation`) 
 
 - The rule checks are patterns, not understanding. They catch the failure modes listed above, not every bad sentence; that is what the optional judge is for.
 - The judge is a model, so its scores vary a little between runs, and a small model grades a small model. Treat its numbers as a trend and its low-scoring cases as a reading list, not a verdict.
-- The 32 cases are the golden set, hand-labeled by the people who wrote the rules. They measure wording on the cases we thought of.
+- The 175 cases are the golden set, labeled by the people who wrote the rules (20 + 12 by hand, the rest by an independent oracle written from the same rules). They measure wording on the cases we thought of. The live-model results in this document were measured on the earlier 32-case set.

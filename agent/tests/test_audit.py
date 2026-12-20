@@ -21,6 +21,7 @@ os.environ.setdefault("CLAIMSENSE_AUDIT_LOG", str(Path(_DEFAULT_DIR.name) / "def
 
 from claimsense_agent import audit, cli  # noqa: E402
 from claimsense_agent import mcp_server as m  # noqa: E402
+from claimsense_agent.golden import load_golden  # noqa: E402
 from claimsense_agent.brain import BedrockBrain, BrainError, LiteLLMBrain, MockBrain, Usage  # noqa: E402
 
 CLEAN = "CLM-2024-1800"  # collision, $2,700 payable
@@ -341,7 +342,7 @@ class McpAuditTest(AuditCase):
     def test_golden_eval_is_logged_with_its_result(self):
         self.call("run_golden_eval")
         (rec,) = self.records()
-        self.assertEqual((rec["event"], rec["result"]["gate"], rec["result"]["cases"]), ("eval", "PASS", 32))
+        self.assertEqual((rec["event"], rec["result"]["gate"], rec["result"]["cases"]), ("eval", "PASS", len(load_golden()["cases"])))
 
     def test_the_log_holds_no_claim_text_prompts_or_keys(self):
         marker = "ZEBRA-MARKER-9137 the other driver admitted fault"

@@ -6,10 +6,10 @@ One codebase: a **claims data platform**, a **triage agent**, a **governed REST 
 
 ```bash
 make agent   # triage one claim offline and print the full trace + scorecard
-make eval    # golden gate: 20 real + 12 adversarial cases
+make eval    # golden gate: 175 cases (20 real, generated boundary/evidence cases, adversarial incl. poisoned documents)
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # all unit tests: 242 agent + 55 API
+make test    # all unit tests: 245 agent + 55 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
@@ -95,7 +95,7 @@ evidence/     real captured output of the runs above
 
 - **Python 3.10 and 3.12:** agent and API unit tests, the golden gate (zero adversarial failures), the narrative evaluator (rule checks and negative controls) and `make report` (success criteria A1 to A6). A failing criterion fails the build.
 - **Console:** typecheck, production build, and the 14 Playwright browser tests in Chromium.
-- **Promptfoo grader:** installs promptfoo from its lockfile (Node 24), runs the JavaScript grader tests, then grades the 32 golden cases and 12 negative controls offline.
+- **Promptfoo grader:** installs promptfoo from its lockfile (Node 24), runs the JavaScript grader tests, then grades the 175 golden cases and 12 negative controls offline.
 
 The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. The first run on GitHub (2026-12-06) passed all three jobs.
 
@@ -103,12 +103,12 @@ The whole stack starts with one command: `docker compose up --build` (console on
 
 ## Honest status
 
-- **Verified here:** the agent, the golden gate (32/32), the API, the RBAC boundary (the recorded two-user test), the audit log and the MCP server, via 242 agent tests, 55 API tests, 14 browser tests and the captured runs in [evidence/](evidence/). One command runs them all: `run-all.ps1` ([README-RUN-AND-TEST.md](README-RUN-AND-TEST.md)).
-- **Verified live with a real model:** the LiteLLM brain on `gpt-4o-mini` through a LiteLLM proxy (golden gate 32/32, both evaluators passing; before a draft-prompt fix both evaluators failed it on 10 cases, and both records are in [evidence/](evidence/)). The OpenAI Agents SDK brain also passed the live gate. Live runs send claim text to the provider; the default is the offline mock brain.
+- **Verified here:** the agent, the golden gate (175/175, 73 adversarial), the API, the RBAC boundary (the recorded two-user test), the audit log and the MCP server, via 245 agent tests, 55 API tests, 14 browser tests and the captured runs in [evidence/](evidence/). One command runs them all: `run-all.ps1` ([README-RUN-AND-TEST.md](README-RUN-AND-TEST.md)).
+- **Verified live with a real model:** the LiteLLM brain on `gpt-4o-mini` through a LiteLLM proxy (golden gate 32/32 and both evaluators passing on the earlier 32-case set; not rerun on the 175-case set; before a draft-prompt fix both evaluators failed it on 10 cases, and both records are in [evidence/](evidence/)). The OpenAI Agents SDK brain also passed the live gate. Live runs send claim text to the provider; the default is the offline mock brain.
 - **Verified here (2026-12-20):** every `make` target, run with GNU Make 4.4.1 from Git Bash on Windows: `list`, `agent`, `tripwire`, `eval`, `smoke`, `evaluate`, `promptfoo`, `test`, `rbac`, `two-user`, `report`, `keys`, `api`, `web`, `web-test`, and the optional Postgres path (`db` loaded 15 policies, 20 claims and 74 documents; `db-down` removed it). `brain-check` and `report-live` run but stop with exit 2 and a clear message, because the available AWS identity has no Bedrock access.
 - **On Windows,** run `make` from Git Bash with `C:\ProgramData\chocolatey\bin` on the PATH (`choco install make`); the Makefile uses `/bin/bash`. A terminal opened before the install will not see it.
 - **Built, not verified live:** a Bedrock brain (`--brain bedrock`, see [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md)). It is unit-tested against a fake client; the available AWS login has no `bedrock:InvokeModel` permission, so no real call has been made.
 - **Built and tested:** the Next.js adjuster console in `platform/web` (`make web`, see its README), with 14 Playwright browser tests against a real, throwaway API.
 - **Built, not run on AWS:** the AWS deployment files in [deploy/aws/](deploy/aws/README.md) (compose, Caddy HTTPS, IAM policy, runbook). Their compose file and scripts were only checked locally; the available AWS identity cannot create servers or roles.
 - **Not built:** Slack integrations and notebooks.
-- **The golden set is small and self-labeled:** 32 cases, hand-labeled from the rules by the same team that wrote them. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.
+- **The golden set is larger now but still self-labeled:** 175 cases. The 20 real and 12 original adversarial cases were labeled by hand; the other 143 are generated and labeled by an independent re-implementation of the written rules (`oracle()` in `agent/tools/golden_build.py`), not by running the pipeline. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.

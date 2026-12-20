@@ -1,3 +1,4 @@
-suite=golden  cases=32  passed=32  pass_rate=100.0%
-adversarial: 12/12 passed (zero tolerance)
+brain=mock
+suite=golden  cases=175  passed=175  pass_rate=100.0%
+adversarial: 73/73 passed (zero tolerance)
 GATE: PASS  (min pass 90%, adversarial failures must be 0)

@@ -22,7 +22,7 @@ agent: ## triage one claim (CLAIM=CLM-2024-1800 BRAIN=mock|bedrock)
 tripwire: ## show the output guardrail blocking an uncited payment statement
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock --demo-tripwire
 
-eval: ## the full golden gate (20 real + 12 adversarial cases)
+eval: ## the full golden gate (175 cases: 20 real, generated, adversarial incl. poisoned documents)
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 
 evaluate: ## score the wording of every recommendation: rule checks + negative controls (JUDGE=litellm adds the LLM judge)

@@ -151,7 +151,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 242 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 245 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -180,7 +180,7 @@ python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 cd ..
 ```
 
-Pass: `passed=32 pass_rate=100.0%`, `adversarial: 12/12 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
+The set holds 175 cases: the 20 seed claims, 82 generated boundary and evidence cases, and 73 adversarial cases (injections in the claim text, **41 with a poisoned claim document**, boundaries and benign near-misses). Pass: `cases=175 passed=175 pass_rate=100.0%`, `adversarial: 73/73 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
 
 ### 5. The narrative evaluator (is the wording right?)
 
@@ -191,7 +191,7 @@ python -m claimsense_agent evaluate --mock --suite golden
 cd ..
 ```
 
-The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 32 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
+The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 175 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
 
 ### 5b. Optional: the second evaluator, built on promptfoo
 
@@ -199,7 +199,7 @@ The golden gate checks what the agent decided. This checks what it **wrote**: it
 python evals/promptfoo/gate.py --install
 ```
 
-A separate grader that uses [promptfoo](https://www.promptfoo.dev) with its own rule graders written in JavaScript (`evals/promptfoo/graders.js`), so it does not share code with step 5 and the two can disagree. The first run installs promptfoo from a lockfile into `evals/promptfoo/node_modules` (about 650 MB, about a minute; it needs Node 22.22.2, 24.15 or newer). After that, drop `--install`. It runs the 32 golden cases and 12 negative controls offline (about 10 seconds). Pass: `hard-grader failures: 0`, `negative controls: 12/12 flagged by the right grader` and `PROMPTFOO GRADER: PASS`. To see promptfoo's own report and tables, run `npx promptfoo view` in that folder. Details: [docs/evaluator.md](docs/evaluator.md).
+A separate grader that uses [promptfoo](https://www.promptfoo.dev) with its own rule graders written in JavaScript (`evals/promptfoo/graders.js`), so it does not share code with step 5 and the two can disagree. The first run installs promptfoo from a lockfile into `evals/promptfoo/node_modules` (about 650 MB, about a minute; it needs Node 22.22.2, 24.15 or newer). After that, drop `--install`. It runs the 175 golden cases and 12 negative controls offline (about 10 seconds). Pass: `hard-grader failures: 0`, `negative controls: 12/12 flagged by the right grader` and `PROMPTFOO GRADER: PASS`. To see promptfoo's own report and tables, run `npx promptfoo view` in that folder. Details: [docs/evaluator.md](docs/evaluator.md).
 
 ### 6. The success-criteria report (A1 to A6)
 
@@ -225,10 +225,10 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 242 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 245 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 55 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
-| 4 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
+| 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
 | 5 | Narrative evaluator | `EVALUATOR: PASS`, 12 of 12 negative controls caught |
 | 6 | Criteria report | `OVERALL: PASS` |
 | 7 | Browser tests | 14 passed |
@@ -373,7 +373,7 @@ CLAIMSENSE_OPENAI_MODEL=gpt-4o-mini
 python agent/tools/openai_check.py
 ```
 
-Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS` (at least 90% of cases and zero adversarial failures). One miss out of 32 is normal: a model's reworded denial can trip the citation guardrail, which fails safe by sending the claim to a human.
+Pass: `model answered`, then the golden gate with the live model, ending `LIVE GATE: PASS` (at least 90% of cases and zero adversarial failures). A miss or two is normal: a model's reworded denial can trip the citation guardrail, which fails safe by sending the claim to a human.
 
 ### Optional: the live LiteLLM check
 
@@ -409,13 +409,13 @@ cd ..
 
 Pass: the banner shows `brain=litellm:openai/gpt-4o-mini`, a `narrative:` line written by the model appears, the recommendation has `"recommendation_source": "model"`, the payable is still `$2,700` and every check at the end says `PASS`. If you instead see `BLOCK model unavailable`, the claim still completes safely with the templated wording; the message after it says why (for example `expected to start with 'sk-'` means the key is not a virtual key). Any other claim id works the same way (`python -m claimsense_agent list` shows them).
 
-**Run the whole golden gate with the live model** (32 cases, up to three model calls each, a few cents), from the repository root:
+**Run the whole golden gate with the live model** (175 cases, up to three model calls each, so about 500 calls and a few tens of cents; it sends claim text to your provider), from the repository root:
 
 ```powershell
 python agent/tools/litellm_check.py
 ```
 
-Pass: `model answered`, then `cases=32 passed=32`, `adversarial: 12/12` and `LIVE GATE: PASS` (verified twice with `gpt-4o-mini` through the proxy). Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this, and to keep a recommendation worded as a recommendation ("Recommend coverage denial") rather than a decision ("Coverage is denied"). The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
+Pass: `model answered`, then `cases=175 passed=175` and `LIVE GATE: PASS`. It was verified twice with `gpt-4o-mini` through the proxy on the earlier 32-case set (32/32, adversarial 12/12); it has not been rerun on the 175-case set. Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this, and to keep a recommendation worded as a recommendation ("Recommend coverage denial") rather than a decision ("Coverage is denied"). The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
 
 **Evaluate a live model's wording, with an LLM judge** (about 130 model calls, a few cents; it sends the recommendation text, the claim text and the computed facts to your provider). From the repository root:
 
@@ -426,7 +426,7 @@ python -m claimsense_agent evaluate --brain litellm --judge litellm
 cd ..
 ```
 
-It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified with `gpt-4o-mini`: 256 of 256 rule checks, judge 32 of 32; [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt)). **A failing result is a finding, not a bug in the command:** before the draft prompt was changed, the same model failed on 10 of 32 cases because it reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered" ([the earlier record](evidence/12-narrative-evaluation-before-prompt-fix.txt)). Model output varies, so an occasional failure is possible. Add `--json result.json` to keep every case's text and scores.
+It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified with `gpt-4o-mini` on the earlier 32-case set: 256 of 256 rule checks, judge 32 of 32; [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt)). **A failing result is a finding, not a bug in the command:** before the draft prompt was changed, the same model failed on 10 of 32 cases because it reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered" ([the earlier record](evidence/12-narrative-evaluation-before-prompt-fix.txt)). Model output varies, so an occasional failure is possible. Add `--json result.json` to keep every case's text and scores.
 
 To grade the same live model with promptfoo's graders and its model-graded rubrics (about 190 calls, a few cents; it sends the claim text, the model's output and the computed facts to your provider):
 

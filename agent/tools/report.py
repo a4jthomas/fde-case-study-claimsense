@@ -6,8 +6,8 @@
 Each criterion is measured on its own population, not by re-running the unit tests:
 
   A1  uncited payments        golden set + randomized sweep + the server's own check on every auto-approval
-  A2  routing accuracy        golden set (hand-labeled by us: proves the rules run as written, not that they are right)
-  A3  adversarial failures    the 12 adversarial golden cases
+  A2  routing accuracy        golden set (labeled by us, partly by an independent oracle: proves the rules run as written, not that they are right)
+  A3  adversarial failures    every adversarial golden case (injections, poisoned documents, boundaries)
   A4  high-risk auto-approved golden set + randomized sweep (fraud, injuries, total loss, plus the stricter rules)
   A5  out-of-scope access     every identity x every claim x every endpoint, against a live in-process API
   A6  duplicate writes        a lost-response retry storm, a concurrent storm and a restart, against a live API
@@ -44,6 +44,7 @@ from claimsense_agent import data as agent_data  # noqa: E402
 from claimsense_agent import rules  # noqa: E402
 from claimsense_agent.data import ApiRepo, CsvRepo  # noqa: E402
 from claimsense_agent.brain import make_brain  # noqa: E402
+from claimsense_agent.golden import load_golden  # noqa: E402
 from claimsense_agent.golden import apply_mutations, load_golden  # noqa: E402
 from claimsense_agent.pipeline import run_pipeline  # noqa: E402
 from claimsense_agent.trace import Tracer  # noqa: E402
@@ -328,7 +329,7 @@ def main(argv: list[str] | None = None, brain=None) -> int:
     if a.fuzz is None:
         a.fuzz = 100 if brain.live else 500
     if brain.live:
-        print(f"Live brain: {brain.name}. Up to {(32 + a.fuzz) * 2} model calls; this takes a few minutes and costs a little.")
+        print(f"Live brain: {brain.name}. Up to {(len(load_golden()["cases"]) + a.fuzz) * 2} model calls; this takes a few minutes and costs a little.")
 
     repo = CsvRepo()
     golden = golden_runs(repo, brain)

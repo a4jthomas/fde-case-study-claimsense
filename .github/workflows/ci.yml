@@ -42,7 +42,7 @@ jobs:
         working-directory: platform/api
         run: python -m unittest discover -s tests
 
-      - name: Golden gate (32 cases, zero adversarial failures)
+      - name: Golden gate (175 cases, zero adversarial failures)
         working-directory: agent
         env:
           PYTHONPATH: src
@@ -116,7 +116,7 @@ jobs:
         run: npm test
         working-directory: evals/promptfoo
 
-      - name: Grade the 32 golden cases and the 12 negative controls
+      - name: Grade the 175 golden cases and the 12 negative controls
         run: python evals/promptfoo/gate.py
 
   images:

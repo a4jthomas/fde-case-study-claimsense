@@ -171,7 +171,7 @@
     {
       "name": "run_golden_eval",
       "title": "Run the golden evaluation gate",
-      "description": "Run the golden set (20 seed claims plus 12 adversarial mutations) and report passes, adversarial failures and whether the gate passes (pass rate at least min_pass and zero adversarial failures). Offline with the mock brain. A live brain makes up to about 96 model calls, so it is refused unless CLAIMSENSE_MCP_ALLOW_LIVE_EVAL=1.",
+      "description": "Run the golden set (the 20 seed claims, generated boundary and evidence cases, and adversarial injections including poisoned documents) and report passes, adversarial failures and whether the gate passes (pass rate at least min_pass and zero adversarial failures). Offline with the mock brain. A live brain makes up to about 96 model calls, so it is refused unless CLAIMSENSE_MCP_ALLOW_LIVE_EVAL=1.",
       "inputSchema": {
         "type": "object",
         "properties": {

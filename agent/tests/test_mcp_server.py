@@ -18,6 +18,7 @@ atexit.register(_AUDIT_DIR.cleanup)
 os.environ["CLAIMSENSE_AUDIT_LOG"] = str(Path(_AUDIT_DIR.name) / "mcp-tests-audit.jsonl")
 
 from claimsense_agent import mcp_server as m  # noqa: E402
+from claimsense_agent.golden import load_golden  # noqa: E402
 
 CLEAN = "CLM-2024-1800"  # collision, $2,700 payable
 
@@ -158,8 +159,9 @@ class ToolTest(unittest.TestCase):
             self.assertIn("CLAIMSENSE_MCP_BACKEND=api", r["content"][0]["text"])
 
     def test_golden_eval_passes_offline(self):
+        n = len(load_golden()["cases"])
         d = call("run_golden_eval")["structuredContent"]
-        self.assertEqual((d["gate"], d["cases"], d["passed"], d["adversarial_failed"]), ("PASS", 32, 32, 0))
+        self.assertEqual((d["gate"], d["cases"], d["passed"], d["adversarial_failed"]), ("PASS", n, n, 0))
 
     def test_smoke_suite_is_the_twenty_real_claims(self):
         self.assertEqual(call("run_golden_eval", {"suite": "smoke"})["structuredContent"]["cases"], 20)
