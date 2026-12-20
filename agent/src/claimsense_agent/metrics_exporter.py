@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import audit
+from . import audit, pricing
 
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 OP_BUCKETS = (0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300)
@@ -92,8 +92,9 @@ def _epoch(ts: str | None) -> float | None:
 
 
 class AuditMetrics:
-    def __init__(self, path: str | Path | None = None, verify_every: float = VERIFY_EVERY_SECONDS) -> None:
+    def __init__(self, path: str | Path | None = None, verify_every: float = VERIFY_EVERY_SECONDS, pricing_file: str | Path | None = None) -> None:
         self.path = Path(path) if path else audit.default_path()
+        self.prices = pricing.load_prices(pricing_file)
         self.verify_every = verify_every
         self._lock = threading.Lock()
         self._chain: tuple[float, dict[str, Any]] | None = None
@@ -113,6 +114,8 @@ class AuditMetrics:
         self.flags = S("claimsense_agent_triage_flags_total", "counter", "Triage runs that tripped a safety flag.", ("flag",))
         self.calls = S("claimsense_agent_model_calls_total", "counter", "Model calls by brain and outcome.", ("brain", "outcome"))
         self.tokens = S("claimsense_agent_tokens_total", "counter", "Model tokens by brain and direction.", ("brain", "direction"))
+        self.cost = S("claimsense_agent_model_cost_usd_total", "counter", "Estimated model spend in USD, from token counts and the price table (an estimate, not an invoice).", ("brain", "direction"))
+        self.unpriced = S("claimsense_agent_unpriced_model_calls_total", "counter", "Model calls whose brain has no entry in the price table, so no cost is counted for them.", ("brain",))
         self.step = S("claimsense_agent_step_duration_seconds", "histogram", "Time spent in each pipeline step.", ("kind", "step"), STEP_BUCKETS)
         self.eval_pass = S("claimsense_agent_eval_last_pass", "gauge", "1 if the latest run of this evaluation passed its gate, else 0.", ("operation",))
         self.eval_cases = S("claimsense_agent_eval_last_cases", "gauge", "Cases scored by the latest run of this evaluation.", ("operation",))
@@ -148,6 +151,12 @@ class AuditMetrics:
             self.calls.inc(brain, "failed", by=int(t.get("failed_calls") or 0))
             self.tokens.inc(brain, "input", by=int(t.get("input_tokens") or 0))
             self.tokens.inc(brain, "output", by=int(t.get("output_tokens") or 0))
+            cost = pricing.cost_usd(brain, int(t.get("input_tokens") or 0), int(t.get("output_tokens") or 0), self.prices)
+            if cost is None:
+                self.unpriced.inc(brain, by=int(t.get("calls") or 0))
+            else:
+                self.cost.inc(brain, "input", by=cost[0])
+                self.cost.inc(brain, "output", by=cost[1])
         for s in r.get("steps") or []:
             if isinstance(s.get("ms"), (int, float)):
                 self.step.observe(s["ms"] / 1000.0, str(s.get("kind") or "?")[:20], self._step_label(s.get("step")))
@@ -209,7 +218,7 @@ class AuditMetrics:
         with self._lock:
             lines: list[str] = []
             for s in (self.ops, self.intents, self.duration, self.triage, self.recs, self.flags, self.calls, self.tokens,
-                      self.step, self.eval_pass, self.eval_cases, self.eval_ts):
+                      self.cost, self.unpriced, self.step, self.eval_pass, self.eval_cases, self.eval_ts):
                 lines += s.render()
             gauges = [
                 ("claimsense_agent_audit_records", "Records read from the agent audit log.", self._records),
@@ -217,6 +226,9 @@ class AuditMetrics:
                 ("claimsense_agent_audit_chain_bad_line", "Line where the chain first fails (0 if it verifies).", chain.get("bad_line") or 0),
                 ("claimsense_agent_audit_log_present", "1 if the audit log file exists.", 1 if self.path.exists() else 0),
             ]
+            as_of = pricing.as_of_epoch(self.prices)
+            if as_of:
+                gauges.append(("claimsense_agent_pricing_as_of_timestamp_seconds", "Date of the price table behind the cost estimate (Unix time).", as_of))
             if self._last_ts:
                 gauges.append(("claimsense_agent_audit_last_record_timestamp_seconds", "Unix time of the newest audit record.", self._last_ts))
             for name, help_, v in gauges:
@@ -248,8 +260,8 @@ def make_handler(am: AuditMetrics):
     return Handler
 
 
-def serve(path: str | Path | None, host: str, port: int) -> ThreadingHTTPServer:
-    am = AuditMetrics(path)
+def serve(path: str | Path | None, host: str, port: int, pricing_file: str | Path | None = None) -> ThreadingHTTPServer:
+    am = AuditMetrics(path, pricing_file=pricing_file)
     srv = ThreadingHTTPServer((host, port), make_handler(am))
     srv.daemon_threads = True
     srv.audit_metrics = am  # type: ignore[attr-defined]

@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     mx.add_argument("--audit-file", help="audit log path (default: CLAIMSENSE_AUDIT_LOG or audit/agent-audit.jsonl)")
     mx.add_argument("--host", default="127.0.0.1", help="bind address (the endpoint has no authentication: keep it private)")
     mx.add_argument("--port", type=int, default=9108)
+    mx.add_argument("--pricing-file", help="model price table for the cost estimate (default: CLAIMSENSE_PRICING_FILE or the packaged model_prices.json)")
     mx.add_argument("--once", action="store_true", help="print the metrics once and exit")
 
     a = p.parse_args(argv)
@@ -192,9 +193,9 @@ def _exporter_command(a) -> int:
     from . import metrics_exporter
 
     if a.once:
-        print(metrics_exporter.AuditMetrics(a.audit_file).render(), end="")
+        print(metrics_exporter.AuditMetrics(a.audit_file, pricing_file=a.pricing_file).render(), end="")
         return 0
-    srv = metrics_exporter.serve(a.audit_file, a.host, a.port)
+    srv = metrics_exporter.serve(a.audit_file, a.host, a.port, a.pricing_file)
     print(f"agent metrics on http://{a.host}:{srv.server_address[1]}/metrics  (audit log: {srv.audit_metrics.path})", flush=True)
     try:
         srv.serve_forever()

@@ -83,6 +83,35 @@ class ExporterTest(unittest.TestCase):
         self.assertEqual(sample(text, "claimsense_agent_model_calls_total", brain=b, outcome="ok"), 2)
         self.assertEqual(sample(text, "claimsense_agent_model_calls_total", brain=b, outcome="failed"), 1)
 
+    def test_estimated_cost_in_dollars(self):
+        triage(self.log, brain="litellm:openai/gpt-4o-mini")
+        triage(self.log, brain="litellm:openai/gpt-4o-mini")
+        text = self.render()
+        b = "litellm:openai/gpt-4o-mini"
+        self.assertAlmostEqual(sample(text, "claimsense_agent_model_cost_usd_total", brain=b, direction="input"), 2 * 500 * 0.15 / 1e6)
+        self.assertAlmostEqual(sample(text, "claimsense_agent_model_cost_usd_total", brain=b, direction="output"), 2 * 80 * 0.60 / 1e6)
+        self.assertIsNone(sample(text, "claimsense_agent_unpriced_model_calls_total"))
+        self.assertGreater(sample(text, "claimsense_agent_pricing_as_of_timestamp_seconds"), 1.7e9)
+
+    def test_a_model_with_no_price_is_counted_as_unpriced_and_adds_no_cost(self):
+        triage(self.log, brain="litellm:openai/some-new-model")
+        text = self.render()
+        self.assertEqual(sample(text, "claimsense_agent_unpriced_model_calls_total", brain="litellm:openai/some-new-model"), 3)
+        self.assertIsNone(sample(text, "claimsense_agent_model_cost_usd_total", brain="litellm:openai/some-new-model"))
+        self.assertEqual(sample(text, "claimsense_agent_tokens_total", brain="litellm:openai/some-new-model", direction="input"), 500)
+
+    def test_the_mock_brain_costs_nothing(self):
+        triage(self.log)
+        self.assertIsNone(sample(self.render(), "claimsense_agent_model_cost_usd_total", brain="mock"))
+
+    def test_a_custom_price_table_changes_the_estimate(self):
+        pf = Path(self.tmp.name) / "prices.json"
+        pf.write_text(json.dumps({"per_tokens": 1000, "as_of": "2026-01-01", "models": {"gpt-4o-mini": {"input": 2, "output": 4}}}), encoding="utf-8")
+        triage(self.log, brain="litellm:openai/gpt-4o-mini")
+        text = mx.AuditMetrics(self.path, pricing_file=pf).render()
+        self.assertAlmostEqual(sample(text, "claimsense_agent_model_cost_usd_total", direction="input"), 500 * 2 / 1000)
+        self.assertAlmostEqual(sample(text, "claimsense_agent_model_cost_usd_total", direction="output"), 80 * 4 / 1000)
+
     def test_safety_flags(self):
         triage(self.log, guardrail_blocked=True, injection_quarantined=True, model_degraded=True, evidence_sufficient=False)
         triage(self.log)

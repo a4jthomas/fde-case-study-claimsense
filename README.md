@@ -9,7 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 175 cases (20 real, generated boundary/evidence cases, adversarial incl. poisoned documents)
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # all unit tests: 276 agent + 72 API
+make test    # all unit tests: 287 agent + 72 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
@@ -24,7 +24,7 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
 
-**Observability:** the API serves Prometheus metrics (`GET /api/v1/metrics`, read-only `observer` key) and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, access control, agent execution, safety signals, token use and the quality gates, with alert rules. `make observe`. See [observability/README.md](observability/README.md).
+**Observability:** the API serves Prometheus metrics (`GET /api/v1/metrics`, read-only `observer` key) and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, access control, agent execution, safety signals, token use with an estimated model cost in dollars, and the quality gates, with alert rules. `make observe`. See [observability/README.md](observability/README.md).
 
 **Audit log:** every agent operation (CLI and MCP) is recorded with who engaged, the triage result, the steps, the time and the token usage, in a tamper-evident file. See [docs/audit-log.md](docs/audit-log.md).
 

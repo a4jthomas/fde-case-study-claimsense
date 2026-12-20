@@ -1,0 +1,17 @@
+{
+  "currency": "USD",
+  "per_tokens": 1000000,
+  "as_of": "2026-12-20",
+  "note": "Estimates from published list prices, in USD per 1,000,000 tokens. They ignore prompt-cache and batch discounts, regional price differences, any markup or budget rule in a LiteLLM proxy, and taxes. Check them against your own invoice before relying on a figure. A model not listed here is reported as 'unpriced' rather than guessed.",
+  "sources": [
+    "https://developers.openai.com/api/docs/pricing",
+    "https://www.anthropic.com/news/claude-haiku-4-5",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html"
+  ],
+  "sources_note": "as_of 2026-12-20: the gpt-4o-mini and Claude Haiku 4.5 figures were read from third-party price aggregators that cite the providers; the providers' own pages could not be read at the time.",
+  "models": {
+    "mock": {"input": 0, "output": 0},
+    "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+    "claude-haiku-4-5": {"input": 1.00, "output": 5.00}
+  }
+}

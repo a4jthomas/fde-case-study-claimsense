@@ -2291,7 +2291,7 @@
     {
       "id": 43,
       "type": "row",
-      "title": "Model usage and cost drivers",
+      "title": "Model usage and estimated cost",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -2303,6 +2303,477 @@
     },
     {
       "id": 44,
+      "type": "stat",
+      "title": "Estimated model cost",
+      "description": "Estimated spend in the selected time range: tokens from the audit log times the list prices in model_prices.json. An estimate, not an invoice.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_agent_model_cost_usd_total[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 45,
+      "type": "stat",
+      "title": "Cost per model call",
+      "description": "Estimated spend divided by model calls (successful and failed) in the range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_agent_model_cost_usd_total[$__range])) / sum(increase(claimsense_agent_model_calls_total[$__range]))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 5
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 46,
+      "type": "stat",
+      "title": "Projected 30 days",
+      "description": "The spend in the selected range scaled to 30 days. Only as good as the range: a quiet or busy range gives a poor projection.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_agent_model_cost_usd_total[$__range])) / $__range_s * 2592000",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 47,
+      "type": "stat",
+      "title": "Total in the audit log",
+      "description": "Estimated spend across every record in the audit log, since it began.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(claimsense_agent_model_cost_usd_total) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 48,
+      "type": "stat",
+      "title": "Unpriced model calls",
+      "description": "Calls to a model that has no entry in model_prices.json. Their tokens are counted but their cost is not, so the estimate is too low until a price is added.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_agent_unpriced_model_calls_total[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 49,
+      "type": "stat",
+      "title": "Price table age (days)",
+      "description": "How old the list prices behind the estimate are. Provider prices change.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "(time() - claimsense_agent_pricing_as_of_timestamp_seconds) / 86400",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 90
+              },
+              {
+                "color": "red",
+                "value": 180
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 50,
+      "type": "timeseries",
+      "title": "Estimated cost by brain",
+      "description": "USD per interval, estimated from tokens and the price table. The offline mock brain costs nothing.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 64
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum by (brain) (increase(claimsense_agent_model_cost_usd_total[$__interval]))",
+          "legendFormat": "{{brain}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "Estimated cost: input vs output tokens",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum by (direction) (increase(claimsense_agent_model_cost_usd_total[$__interval]))",
+          "legendFormat": "{{direction}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 52,
       "type": "timeseries",
       "title": "Tokens by brain",
       "description": "The offline mock brain uses none. Token totals come from each provider's own response.",
@@ -2314,7 +2785,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 60
+        "y": 72
       },
       "targets": [
         {
@@ -2355,7 +2826,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 53,
       "type": "timeseries",
       "title": "Model calls",
       "description": "",
@@ -2367,7 +2838,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 60
+        "y": 72
       },
       "targets": [
         {
@@ -2408,7 +2879,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 54,
       "type": "row",
       "title": "Quality gates (latest run of each)",
       "collapsed": false,
@@ -2416,12 +2887,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 68
+        "y": 80
       },
       "panels": []
     },
     {
-      "id": 47,
+      "id": 55,
       "type": "stat",
       "title": "Golden gate",
       "description": "",
@@ -2433,7 +2904,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2497,7 +2968,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 56,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -2509,7 +2980,7 @@
         "h": 4,
         "w": 2,
         "x": 4,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2555,7 +3026,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 57,
       "type": "stat",
       "title": "Narrative evaluator",
       "description": "",
@@ -2567,7 +3038,7 @@
         "h": 4,
         "w": 4,
         "x": 6,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2631,7 +3102,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 58,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -2643,7 +3114,7 @@
         "h": 4,
         "w": 2,
         "x": 10,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2689,7 +3160,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 59,
       "type": "stat",
       "title": "promptfoo grader",
       "description": "",
@@ -2701,7 +3172,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2765,7 +3236,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 60,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -2777,7 +3248,7 @@
         "h": 4,
         "w": 2,
         "x": 16,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2823,7 +3294,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 61,
       "type": "stat",
       "title": "Golden gate age",
       "description": "Seconds since the golden gate last ran. A stale gate is no assurance.",
@@ -2835,7 +3306,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 69
+        "y": 81
       },
       "targets": [
         {
@@ -2882,7 +3353,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 62,
       "type": "row",
       "title": "Work state (what the API holds now)",
       "collapsed": false,
@@ -2890,12 +3361,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 85
       },
       "panels": []
     },
     {
-      "id": 55,
+      "id": 63,
       "type": "bargauge",
       "title": "Latest result by queue",
       "description": "Claims whose latest recorded triage result sits in each queue.",
@@ -2907,7 +3378,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 74
+        "y": 86
       },
       "targets": [
         {
@@ -2951,7 +3422,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 64,
       "type": "bargauge",
       "title": "Human decisions",
       "description": "",
@@ -2963,7 +3434,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 74
+        "y": 86
       },
       "targets": [
         {
@@ -3007,7 +3478,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 65,
       "type": "bargauge",
       "title": "Keys by role",
       "description": "Counts only; no key or name is exported.",
@@ -3019,7 +3490,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 74
+        "y": 86
       },
       "targets": [
         {

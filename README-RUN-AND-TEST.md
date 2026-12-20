@@ -152,7 +152,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 276 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 287 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -226,7 +226,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 276 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 287 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 72 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
@@ -441,7 +441,7 @@ Pass: `hard-grader failures: 0` and `PROMPTFOO GRADER: PASS` (verified with `gpt
 
 ## Part 4. Optional: watch it with metrics and a Grafana dashboard
 
-The API serves Prometheus metrics and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, who is being refused, what the agent is doing, safety signals, token use and the quality gates, and Prometheus holds alert rules. It needs Docker and is opt-in. Full guide, metric list and alert table: [observability/README.md](observability/README.md).
+The API serves Prometheus metrics and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, who is being refused, what the agent is doing, safety signals, token use with an **estimated model cost in dollars** (from a price table you can edit; see the guide), and the quality gates, and Prometheus holds alert rules. It needs Docker and is opt-in. Full guide, metric list and alert table: [observability/README.md](observability/README.md).
 
 **Start it** (from the repository root; the first command starts the stack if it is not running):
 

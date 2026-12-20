@@ -76,7 +76,7 @@ cd ../..
 | Access control | allowed, denied, 401s, decisions recorded, keys, writes refused; allow vs deny by role; triage writes by outcome |
 | Agent execution | operations, triage runs, auto-approved share, sent to a person, failed operations, time since last activity; triage by queue; operations by status; operation duration; slowest pipeline steps |
 | Safety signals | guardrail blocks, injection quarantined, model degraded, evidence insufficient |
-| Model usage | tokens by brain and direction; model calls ok vs failed |
+| Model usage and estimated cost | estimated model cost, cost per model call, a 30-day projection, total in the audit log, unpriced model calls, price-table age; cost by brain and by input vs output; tokens by brain; model calls ok vs failed |
 | Quality gates | latest golden gate, narrative evaluator and promptfoo grader (PASS or FAIL, cases, age) |
 | Work state | latest result by queue, human decisions, keys by role |
 
@@ -134,9 +134,22 @@ Agent exporter (`:9108/metrics`):
 | `claimsense_agent_recommendations_total` | source | wording written by `model` or `template` |
 | `claimsense_agent_triage_flags_total` | flag | `guardrail_blocked`, `injection_quarantined`, `model_degraded`, `route_to_human`, `evidence_insufficient` |
 | `claimsense_agent_tokens_total`, `_model_calls_total` | brain, direction or outcome | model usage |
+| `claimsense_agent_model_cost_usd_total` | brain, direction | **estimated** spend in USD: tokens times the price table |
+| `claimsense_agent_unpriced_model_calls_total` | brain | calls to a model with no price in the table (no cost is counted for them) |
+| `claimsense_agent_pricing_as_of_timestamp_seconds` | | date of the price table |
 | `claimsense_agent_step_duration_seconds` (histogram) | kind, step | time in each pipeline step |
 | `claimsense_agent_eval_last_pass`, `_last_cases`, `_last_timestamp_seconds` | operation | latest run of each gate |
 | `claimsense_agent_audit_records`, `_audit_chain_valid`, `_audit_chain_bad_line`, `_audit_log_present`, `_audit_last_record_timestamp_seconds` | | the audit log itself |
+
+## Estimated model cost
+
+The cost is **an estimate**: the tokens in each audit record times the list prices in [`agent/src/claimsense_agent/model_prices.json`](../agent/src/claimsense_agent/model_prices.json). The API itself calls no model, so the cost is on the agent side only. The API adds no cost metric.
+
+- **Prices.** USD per million tokens, with an `as_of` date and its sources. It holds `gpt-4o-mini` ($0.15 in, $0.60 out) and Claude Haiku 4.5 ($1 in, $5 out) as of 2026-12-20. Those two were read from third-party price aggregators because the providers' own pages could not be read, so check them against OpenAI's and AWS's pricing pages.
+- **A model with no price is never guessed.** Its tokens are counted but its cost is not, it appears under "Unpriced model calls" (orange), and the estimate is too low until you add it. To add a model, add a line to `model_prices.json` (the key is matched as a substring of the brain name, longest match first) and rebuild the exporter: `docker compose --profile observability up -d --build agent-exporter`. To use your own file, set `CLAIMSENSE_PRICING_FILE` or pass `--pricing-file`.
+- **What it leaves out:** prompt-cache and batch discounts, regional prices, any markup or budget rule in a LiteLLM proxy, taxes, and the cost of your own server. When an LLM judge is used (`evaluate --judge`), the judge's tokens are added to the run and priced at the *evaluated* brain's rate, so a judge on a different model is mispriced.
+- **A check you can repeat:** the exporter's total matched a hand calculation from the raw audit records exactly (196 model calls, $0.015927 at gpt-4o-mini prices on 2026-12-20).
+- **"Projected 30 days"** scales the spend in the selected time range to 30 days. A quiet range projects too low and a busy one too high.
 
 ## Security
 

@@ -197,8 +197,27 @@ def build() -> dict:
              thresholds=_steps(("green", None), ("orange", 1)) if flag in ("guardrail_blocked", "model_degraded") else _steps(("blue", None)))
     advance(4)
 
-    # ---- Model usage ----------------------------------------------------
-    row("Model usage and cost drivers")
+    # ---- Model usage and estimated cost ----------------------------------
+    row("Model usage and estimated cost")
+    cost = "claimsense_agent_model_cost_usd_total"
+    stat("Estimated model cost", f"sum(increase({cost}[$__range])) or vector(0)", 0, 4, unit="currencyUSD", decimals=4, color_mode="none",
+         desc="Estimated spend in the selected time range: tokens from the audit log times the list prices in model_prices.json. An estimate, not an invoice.")
+    stat("Cost per model call", f"sum(increase({cost}[$__range])) / sum(increase(claimsense_agent_model_calls_total[$__range]))", 4, 4, unit="currencyUSD", decimals=5,
+         color_mode="none", desc="Estimated spend divided by model calls (successful and failed) in the range.")
+    stat("Projected 30 days", f"sum(increase({cost}[$__range])) / $__range_s * 2592000", 8, 4, unit="currencyUSD", decimals=2, color_mode="none",
+         desc="The spend in the selected range scaled to 30 days. Only as good as the range: a quiet or busy range gives a poor projection.")
+    stat("Total in the audit log", f"sum({cost}) or vector(0)", 12, 4, unit="currencyUSD", decimals=4, color_mode="none",
+         desc="Estimated spend across every record in the audit log, since it began.")
+    stat("Unpriced model calls", "sum(increase(claimsense_agent_unpriced_model_calls_total[$__range])) or vector(0)", 16, 4, color_mode="none",
+         thresholds=_steps(("green", None), ("orange", 1)),
+         desc="Calls to a model that has no entry in model_prices.json. Their tokens are counted but their cost is not, so the estimate is too low until a price is added.")
+    stat("Price table age (days)", "(time() - claimsense_agent_pricing_as_of_timestamp_seconds) / 86400", 20, 4, unit="d", decimals=0, color_mode="none",
+         thresholds=_steps(("green", None), ("orange", 90), ("red", 180)), desc="How old the list prices behind the estimate are. Provider prices change.")
+    advance(4)
+    timeseries("Estimated cost by brain", [(f"sum by (brain) (increase({cost}[$__interval]))", "{{brain}}")], 0, 12, unit="currencyUSD", stack=True, draw="bars",
+               desc="USD per interval, estimated from tokens and the price table. The offline mock brain costs nothing.")
+    timeseries("Estimated cost: input vs output tokens", [(f"sum by (direction) (increase({cost}[$__interval]))", "{{direction}}")], 12, 12, unit="currencyUSD", stack=True, draw="bars")
+    advance(8)
     timeseries("Tokens by brain", [("sum by (brain, direction) (increase(claimsense_agent_tokens_total[$__interval]))", "{{brain}} {{direction}}")], 0, 12, stack=True, draw="bars",
                desc="The offline mock brain uses none. Token totals come from each provider's own response.")
     timeseries("Model calls", [("sum by (brain, outcome) (increase(claimsense_agent_model_calls_total[$__interval]))", "{{brain}} {{outcome}}")], 12, 12, stack=True, draw="bars")
