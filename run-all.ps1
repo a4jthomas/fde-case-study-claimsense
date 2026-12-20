@@ -9,7 +9,7 @@
       .\run-all.ps1 -Stop         stop the API and console started by this script
 
   If PowerShell blocks the script:  powershell -ExecutionPolicy Bypass -File .\run-all.ps1
-  Needs Python 3.10+ and Node 18+. Uses the offline mock brain: no accounts or keys needed.
+  Needs Python 3.10+ and Node 20+ (22.22.2, 24.15 or newer for -WithPromptfoo). Uses the offline mock brain: no accounts or keys needed.
   State (keys, audit log, triage results) lives in .run/ (git-ignored) and is rebuilt on every launch.
 #>
 param([switch]$SkipTests, [switch]$SkipE2E, [switch]$OnlyE2E, [switch]$WithPromptfoo, [switch]$Stop)

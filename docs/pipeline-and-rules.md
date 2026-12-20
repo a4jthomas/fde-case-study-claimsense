@@ -104,6 +104,7 @@ Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`, `ag
 4. A draft that drops the policy citation is blocked by the output guardrail, as before.
 5. Any model failure or rejection routes the claim to `ADJUSTER_REVIEW` (higher-priority queues still win) with a templated statement, never a guess, and lowers confidence.
 6. `--demo-tripwire` bypasses the model, so the tripwire demo stays deterministic.
+7. The draft prompt (`DRAFT_SYSTEM`) tells the model to keep a recommendation worded as a recommendation ("Recommend coverage denial", not "Coverage is denied"), to keep the coverage outcome as given, and to use no payment words on a denial. These are prompt rules, so they are checked by the evaluators, not enforced: see [evaluator.md](evaluator.md). The first live run without the framing rule failed both evaluators on 10 of 32 cases; with it, both pass.
 
 **Verification status (2026-12-06):**
 - Verified against real AWS: credentials are valid, and every Converse call is refused (`AccessDeniedException`, no `bedrock:InvokeModel`). The failure path behaves as designed: the claim goes to `ADJUSTER_REVIEW` with the templated statement and lower confidence, and account ARNs are masked in the output.

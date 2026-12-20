@@ -12,8 +12,8 @@ Everything the agent is asked to do through the command line or the MCP server i
 |---|---|
 | `seq`, `ts` | position in the log (1, 2, 3, ...) and the UTC time with milliseconds |
 | `source` | `cli` or `mcp` |
-| `event` | `triage`, `triage_intent`, `eval`, `session` or `operation` |
-| `operation` | `triage_claim`, `record_triage_result`, `list_claims`, `get_claim`, `get_triage_result`, `get_decision`, `run_golden_eval`, `initialize` |
+| `event` | `triage`, `triage_intent`, `eval`, `evaluate`, `session` or `operation` |
+| `operation` | `triage_claim`, `record_triage_result`, `list_claims`, `get_claim`, `get_triage_result`, `get_decision`, `run_golden_eval`, `run_narrative_evaluation`, `run_promptfoo_evaluation`, `initialize` |
 | `actor` | **who engaged**: `os_user` and `host`; for MCP the `client` (name, version, protocol); when reading through the REST API, the `api_principal` (adjuster and role of the key, never the key) |
 | `claim_id`, `args` | the claim and the allow-listed arguments (`brain`, `suite`, flags) |
 | `status` | `ok`, `not_found`, `denied`, `invalid`, `refused`, `write_failed`, `error` (or `started` for an intent) |

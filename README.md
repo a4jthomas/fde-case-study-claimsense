@@ -9,7 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 20 real + 12 adversarial cases
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # 45 unit tests (agent + API)
+make test    # all unit tests: 242 agent + 55 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
@@ -59,7 +59,9 @@ platform/
   db/         the 3 seed CSVs · schema.sql · docker-compose + load.sh (optional Postgres)
   api/        claimsense_api: REST API, key auth, per-adjuster scope, audit log, one idempotent write (triage result)
   web/        Next.js adjuster console (platform/web): claims queue, claim detail, human decision. Calls the API; never touches data directly
-agent/        claimsense_agent: pipeline, guardrails, golden eval suite, tests
+agent/        claimsense_agent: pipeline, guardrails, brains (mock, Bedrock, OpenAI, LiteLLM), golden gate, narrative evaluator, audit log, MCP server, tests
+evals/        promptfoo/: the second evaluator, a promptfoo grader with its own JavaScript graders (opt-in install)
+deploy/aws/   production compose file, HTTPS front door, IAM policies and the AWS runbook (not yet run on AWS)
 labs/         rbac_demo.py (the two-adjuster 200/403 proof), two_user_access_test.py (the same, recorded in full)
 claimsense-engagement/   the charter: DECISIONS.md, problem, success criteria, stakeholders, integrations
 docs/         pipeline and rules · API reference · data dictionary
@@ -91,18 +93,21 @@ evidence/     real captured output of the runs above
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and every pull request, offline with the mock brain and no secrets:
 
-- **Python 3.10 and 3.12:** agent and API unit tests, the golden gate (zero adversarial failures), and `make report` (success criteria A1 to A6). A failing criterion fails the build.
+- **Python 3.10 and 3.12:** agent and API unit tests, the golden gate (zero adversarial failures), the narrative evaluator (rule checks and negative controls) and `make report` (success criteria A1 to A6). A failing criterion fails the build.
 - **Console:** typecheck, production build, and the 14 Playwright browser tests in Chromium.
+- **Promptfoo grader:** installs promptfoo from its lockfile (Node 24), runs the JavaScript grader tests, then grades the 32 golden cases and 12 negative controls offline.
 
 The live Bedrock check is deliberately not in CI (it needs AWS credentials and costs money): run `make brain-check` by hand. The first run on GitHub (2026-12-06) passed all three jobs.
 
-The whole stack starts with one command: `docker compose up --build` (console on http://localhost:3100, API on http://localhost:3200/api/v1; demo API keys are printed in `docker compose logs api`). CI has an `images` job that needs both test jobs, so a failing evaluation gate, unit test or browser test stops it before anything is built for release. It builds the API and console images, starts the stack with `docker compose up`, smoke-tests it, and, only on a push to `main`, pushes the exact images it tested to `ghcr.io/<owner>/<repo>/api` and `/web`, tagged with the commit SHA and `latest`. Pull requests build and smoke-test the images without pushing.
+The whole stack starts with one command: `docker compose up --build` (console on http://localhost:3100, API on http://localhost:3200/api/v1; demo API keys are printed in `docker compose logs api`). CI has an `images` job that needs all three test jobs, so a failing evaluation gate, evaluator, unit test or browser test stops it before anything is built for release. It builds the API and console images, starts the stack with `docker compose up`, smoke-tests it, and, only on a push to `main`, pushes the exact images it tested to `ghcr.io/<owner>/<repo>/api` and `/web`, tagged with the commit SHA and `latest`. Pull requests build and smoke-test the images without pushing.
 
 ## Honest status
 
-- **Verified here:** the agent, the golden gate (32/32), the API and the RBAC demo, via 45 unit tests and the captured runs in [evidence/](evidence/).
+- **Verified here:** the agent, the golden gate (32/32), the API, the RBAC boundary (the recorded two-user test), the audit log and the MCP server, via 242 agent tests, 55 API tests, 14 browser tests and the captured runs in [evidence/](evidence/). One command runs them all: `run-all.ps1` ([README-RUN-AND-TEST.md](README-RUN-AND-TEST.md)).
+- **Verified live with a real model:** the LiteLLM brain on `gpt-4o-mini` through a LiteLLM proxy (golden gate 32/32, both evaluators passing; before a draft-prompt fix both evaluators failed it on 10 cases, and both records are in [evidence/](evidence/)). The OpenAI Agents SDK brain also passed the live gate. Live runs send claim text to the provider; the default is the offline mock brain.
 - **Not verified here:** `make` targets (no GNU make on the build machine, so the underlying commands were run directly) and the optional Postgres path (`schema.sql`, `load.sh`, no Docker available).
 - **Built, not verified live:** a Bedrock brain (`--brain bedrock`, see [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md)). It is unit-tested against a fake client; the available AWS login has no `bedrock:InvokeModel` permission, so no real call has been made.
-- **Built, lightly verified:** the Next.js adjuster console in `platform/web` (`make web`, see its README). It builds and was exercised against a live API with a scripted form post, not a real browser; it has no automated UI tests.
-- **Not built:** MCP/Slack integrations, AWS deploy ladders, and notebooks.
+- **Built and tested:** the Next.js adjuster console in `platform/web` (`make web`, see its README), with 14 Playwright browser tests against a real, throwaway API.
+- **Built, not run on AWS:** the AWS deployment files in [deploy/aws/](deploy/aws/README.md) (compose, Caddy HTTPS, IAM policy, runbook). Their compose file and scripts were only checked locally; the available AWS identity cannot create servers or roles.
+- **Not built:** Slack integrations and notebooks.
 - **The golden set is small and self-labeled:** 32 cases, hand-labeled from the rules by the same team that wrote them. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.

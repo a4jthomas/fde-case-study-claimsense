@@ -23,7 +23,7 @@ Skip any step for a tool you already have. All commands go in **Windows PowerShe
 |---|---|---|
 | Git | any recent | downloading the code |
 | Python | 3.10 or newer | the agent, the API, the tests |
-| Node.js | 20 or newer (LTS) | the console, the browser tests |
+| Node.js | 20 or newer (LTS); 22.22.2, 24.15 or newer for the optional promptfoo grader | the console, the browser tests, the promptfoo grader |
 | Docker Desktop | any recent, **running** | **optional**: only for Part 2, options A and C |
 
 First check what you already have. A tool that is missing shows an error; that is fine:
@@ -52,7 +52,7 @@ node --version
 npm --version
 ```
 
-You should see version numbers for all four, with Python 3.10 or newer and Node 20 or newer.
+You should see version numbers for all four, with Python 3.10 or newer and Node 20 or newer (the optional promptfoo grader, `-WithPromptfoo`, needs 22.22.2, 24.15 or newer; the current Node LTS from `winget` meets it).
 
 - If `winget` is not recognized, install the three tools by hand instead: Git from <https://git-scm.com/download/win>, Python from <https://www.python.org/downloads/> (tick **Add python.exe to PATH** on the first screen) and Node.js LTS from <https://nodejs.org>.
 - If `python` opens the Microsoft Store or prints "Python was not found", open **Settings, Apps, Advanced app settings, App execution aliases** and turn off the two `python.exe` aliases, then open a new PowerShell window.
@@ -450,3 +450,7 @@ Pass: `hard-grader failures: 0` and `PROMPTFOO GRADER: PASS` (verified with `gpt
 | `ModuleNotFoundError: claimsense_agent` | Run from the `agent` folder with `$env:PYTHONPATH = "src"` set, or use `python -m unittest discover -s tests` which sets it itself. |
 | Browser tests fail to start | Run `npx playwright install chromium` once, and make sure ports 3210 and 3211 are free. |
 | 16 tests skipped | The OpenAI Agents SDK is not installed. Safe to ignore, or `pip install "openai-agents>=0.27,<1"`. |
+| `promptfoo is not installed` | Run `python evals/promptfoo/gate.py --install` (about 650 MB, about a minute). Its tests in the agent suite skip until it is installed. |
+| promptfoo install or run fails with an engine or version error | promptfoo 0.128.0 needs Node 22.22.2, 24.15 or newer. Check `node --version`. |
+| `EVALUATOR: FAIL` or `PROMPTFOO GRADER: FAIL` on a live model | A finding, not a broken tool: the model's wording broke a rule. Read the `FAIL` lines for the case and the reason. Model output varies, so rerun once to see whether it repeats. The offline runs (mock brain) are deterministic. |
+| `JUDGE ERROR` or the judge could not be reached | `--judge litellm` needs `CLAIMSENSE_LITELLM_MODEL` in `.env` (and the proxy URL and a virtual key starting `sk-` if you use a proxy). |
