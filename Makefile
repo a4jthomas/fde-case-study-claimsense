@@ -11,7 +11,7 @@ BRAIN ?= mock
 .PHONY: help agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
 
 list: ## list the 20 seed claim ids
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent list
@@ -50,7 +50,7 @@ test: ## agent + API unit tests
 keys: ## mint demo API keys (alice, bob, lead); shown once
 	cd platform/api && $(PY) -m claimsense_api.keys --demo
 
-api: ## serve the REST API on :$(PORT)
+api: ## serve the REST API (port 3200; PORT=3300 to change)
 	cd platform/api && $(PY) -m claimsense_api --port $(PORT)
 
 web: ## the adjuster console on :3100 (needs `make api` running; first time: cd platform/web && npm install)

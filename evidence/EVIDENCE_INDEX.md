@@ -20,4 +20,4 @@ Real output captured by running the commands below on 2026-11-19 (Python 3.14, W
 | `13-promptfoo-grader-live-before-prompt-fix.txt` | the same command, before the fix | **FAIL** on the same 10 cases as evidence 12 before the fix, so two independent graders agreed on the finding |
 | `09-criteria-report.txt` | `python agent/tools/report.py --out evidence/09-criteria-report.txt` | A1 to A6 measured: 532 claims, 372 out-of-scope attempts, a lost-response retry storm. All pass; mock brain only |
 
-What is **not** evidenced: the `make` targets (no GNU make on this machine), the Postgres path (no Docker), a Bedrock call (the available AWS identity has no model access), anything run on AWS, and the Bedrock and OpenAI Agents SDK brains under the current draft prompt. Live LiteLLM (`gpt-4o-mini`) runs are in 12 and 13.
+What is **not** evidenced: a Bedrock call (the available AWS identity has no model access), anything run on AWS, and the Bedrock and OpenAI Agents SDK brains under the current draft prompt. Live LiteLLM (`gpt-4o-mini`) runs are in 12 and 13.
