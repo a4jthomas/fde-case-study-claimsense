@@ -84,6 +84,9 @@ class Store:
         self.results: dict[str, list[dict[str, Any]]] = {}      # claim_id -> recorded triage results, oldest first
         self.human_decisions: dict[str, dict[str, Any]] = {}    # claim_id -> decision a person already made
         self._idem: dict[str, dict[str, Any]] = {}              # idempotency key -> record
+        self.voids: dict[str, list[dict[str, Any]]] = {}        # claim_id -> voids a person recorded, oldest first
+        self._voided_upto: dict[str, int] = {}                  # claim_id -> how many of its results (oldest first) are voided
+        self._void_by_result: dict[str, dict[str, Any]] = {}    # result_id -> its void record, for an idempotent repeat
         self._lock = threading.RLock()
         self._state_path = Path(state_path) if state_path else None
         self._ttl, self._clock = idempotency_ttl_s, clock
@@ -112,6 +115,16 @@ class Store:
             self._idem[rec["key"]] = {
                 "fingerprint": rec["fingerprint"], "claim_id": cid, "at": rec["at"], "response": rec["response"],
             }
+        elif rec["type"] == "triage_result_void":
+            void = rec["void"]
+            voided_ids = {r["result_id"] for r in self.results.get(cid, [])[: rec["upto"]]}
+            self._voided_upto[cid] = rec["upto"]
+            self.voids.setdefault(cid, []).append(void)
+            self._void_by_result[void["result_id"]] = {**void, "claim_id": cid, "claim_version": rec["claim_version"]}
+            self.claims[cid]["version"] = rec["claim_version"]
+            # the voided results' idempotency keys must not replay: a re-run on unchanged facts is a fresh write
+            for k in [k for k, v in self._idem.items() if v["claim_id"] == cid and v["response"].get("result_id") in voided_ids]:
+                del self._idem[k]
         elif rec["type"] == "human_decision":
             self.human_decisions[cid] = rec["decision"]
             if "claim_version" in rec:  # older state logs carry no version
@@ -149,9 +162,47 @@ class Store:
             return {"claim_id": claim_id, **rec["decision"], "replayed": False, "claim_version": version}
 
     def latest_result(self, claim_id: str) -> dict[str, Any] | None:
+        """The newest result that has not been voided, or None."""
         with self._lock:
             rs = self.results.get(claim_id)
-            return dict(rs[-1]) if rs else None
+            return dict(rs[-1]) if rs and len(rs) > self._voided_upto.get(claim_id, 0) else None
+
+    def latest_void(self, claim_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            vs = self.voids.get(claim_id)
+            return dict(vs[-1]) if vs else None
+
+    def void_triage_result(self, claim_id: str, result_id: str, voided_by: str, reason: str) -> dict[str, Any]:
+        """A person voids the agent's latest result, so the claim is 'not triaged' again and the agent may write a fresh one.
+
+        Append-only: the result and the void both stay in the state log; nothing is deleted. The caller names the exact
+        result it reviewed, so a newer result is never voided by mistake. Repeating a void for the same result is a replay.
+        A claim a person has already decided is never touched. Bumps the claim version, so an agent holding an older version
+        is refused until it reads the claim again. Persist first, apply second, like the other writes.
+        """
+        with self._lock:
+            seen = self._void_by_result.get(result_id)
+            if seen and seen["claim_id"] == claim_id:
+                return {"claim_id": claim_id, "result_id": result_id, "voided_by": seen["voided_by"], "voided_at": seen["at"],
+                        "reason": seen["reason"], "replayed": True, "claim_version": self.claims[claim_id]["version"]}
+            if claim_id in self.human_decisions:
+                raise WriteError(409, "HUMAN_DECISION_PRESENT", "a person has already decided this claim, so the recommendation is part of the record")
+            latest = self.latest_result(claim_id)
+            if latest is None:
+                raise WriteError(404, "NO_RESULT_TO_VOID", "this claim has no active triage result")
+            if latest["result_id"] != result_id:
+                raise WriteError(409, "RESULT_NOT_LATEST", f"the latest result is {latest['result_id']}, not {result_id}; read it again before voiding")
+            version = self.claims[claim_id]["version"] + 1
+            void = {"result_id": result_id, "voided_by": voided_by, "reason": reason, "at": _iso(self._clock())}
+            rec = {"type": "triage_result_void", "claim_id": claim_id, "claim_version": version,
+                   "upto": len(self.results[claim_id]), "void": void}
+            try:
+                self._persist(rec)
+            except OSError as e:
+                raise WriteError(503, "STORE_UNAVAILABLE", f"could not persist the void: {type(e).__name__}", True) from e
+            self._apply(rec)
+            return {"claim_id": claim_id, "result_id": result_id, "voided_by": voided_by, "voided_at": void["at"], "reason": reason,
+                    "replayed": False, "claim_version": version}
 
     # -- the one write ---------------------------------------------------
     def write_triage_result(self, claim_id: str, key: str, body: dict[str, Any], if_match: int) -> dict[str, Any]:

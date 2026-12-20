@@ -12,11 +12,11 @@ A3  Adversarial cases failed            exactly 0               0               
 A4  High-risk claims auto-approved      exactly 0               0                     PASS
       basis: 675 claims (175 golden + 500 randomized); stricter-rule breaches: 0
 A5  Access outside the caller's scope   exactly 0 (403 on all)  0                     PASS
-      basis: 372 out-of-scope attempts: 4 identities x claims x 6 endpoints
+      basis: 434 out-of-scope attempts: 4 identities x claims x 7 endpoints
 A6  Duplicate writes after retry        exactly 0               0                     PASS
       basis: 6 claims: lost response retried (6 lost), 20-way storm, restart replay
 +   Role separation (person vs agent)   exactly 0               0                     PASS
-      basis: 10 attempts: person writing a result, agent recording a decision
+      basis: 15 attempts: person writing a result, agent recording a decision or voiding a result
 
 Not measured (needs the client or live Bedrock):
   - Whether the rules are right. The golden labels are ours; real accuracy needs client-labeled cases (A2 in Week 4).

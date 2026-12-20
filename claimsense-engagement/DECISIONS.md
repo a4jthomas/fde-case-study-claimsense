@@ -38,6 +38,13 @@ Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 - **Owner:** Forgepoint FDE team
 - **Revisit when:** The client supplies real adjudicated claims to label against
 
+## 2026-12-20 - Rollback of a bad agent result is a person's append-only void, never a delete
+- **Decision:** A person (an adjuster on their own claim, or a lead) can void the agent's latest triage result through `PUT /claims/{id}/triage-result/void`. The result and the void both stay in the state log. The claim goes back to "not triaged", its version is bumped, and the agent may write a fresh result. The agent and the observer role cannot void, a claim a person has already decided cannot be voided, and the MCP server has no void tool.
+- **Why:** A wrong recommendation needs a way back that does not rewrite history: the audit trail has to show what the agent said and who withdrew it. Letting the agent void its own result would let it hide its errors, and voiding after a human decision would erase what the decision was based on.
+- **Alternatives considered:** Delete the result (rejected: no trail). Let the agent overwrite it (rejected: that is the same write, and idempotency would replay the bad one). Roll back a deployment or the monitoring config instead (not chosen for this change; neither is built).
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** Reviewers want a console button or a required reason code list. Today the reason is free text up to 500 characters, and there is no console control: the void is an API call.
+
 ## 2026-12-20 - Golden set grown to 175 cases with an independent oracle; poisoned documents added
 - **Decision:** Grow the golden set from 32 to 175 cases (the 20 seed claims, 82 generated `synthetic` cases, 73 `adversarial`, 41 of those poisoning a claim document). The generated cases are labeled by `oracle()` in `golden_build.py`, a re-implementation of the written rules that imports nothing from the pipeline. The builder refuses to write fewer than 150 cases or a set with no poisoned document.
 - **Why:** The 2026-11-19 entry rejected generating 150 cases because they would only test our own assumptions. Two things changed: a second, independent implementation of the rules now labels the generated cases (a disagreement with the pipeline is a bug in one of the two), and the old set had no injection in a document, although documents are a real route for it.

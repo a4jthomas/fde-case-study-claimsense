@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -313,6 +314,168 @@ class StoreTest(unittest.TestCase):
             store.write_triage_result(CLAIM, "k", body(), 1)
         self.assertEqual(cm.exception.code, "STALE_VERSION")
         self.assertEqual(first["claim_version"], 2)
+
+
+class VoidTest(Base):
+    """A person voids a bad agent result. Append-only; the claim goes back to 'not triaged' and the agent may write again."""
+
+    def void(self, result_id, who=None, claim=CLAIM, reason="wrong amount", **extra):
+        return self.call("PUT", f"/claims/{claim}/triage-result/void", who or self.alice, {"result_id": result_id, "reason": reason, **extra})
+
+    def written(self):
+        return self.put()[1]
+
+    def test_a_person_voids_the_latest_result(self):
+        first = self.written()
+        status, r = self.void(first["result_id"])
+        self.assertEqual((status, r["replayed"], r["voided_by"], r["claim_version"]), (200, False, "alice", 3))
+        status, r = self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)
+        self.assertEqual(status, 404)
+        self.assertEqual((r["voided"]["result_id"], r["voided"]["voided_by"], r["voided"]["reason"]), (first["result_id"], "alice", "wrong amount"))
+        self.assertEqual(self.version(), 3)
+        self.assertEqual(len(self.srv.store.results[CLAIM]), 1)  # nothing is deleted: the result is still on record
+
+    def test_the_agent_can_write_a_fresh_result_after_a_void(self):
+        first = self.written()
+        self.void(first["result_id"])
+        self.assertEqual(self.put(key="k2", match="2")[1]["code"], "STALE_VERSION")  # the old version is refused
+        status, r = self.put(body(confidence=0.5), key="k2", match="3")
+        self.assertEqual((status, r["replayed"], r["claim_version"]), (200, False, 4))
+        self.assertNotEqual(r["result_id"], first["result_id"])
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[1]["result_id"], r["result_id"])
+
+    def test_the_same_key_after_a_void_writes_a_new_result_not_a_replay(self):
+        first = self.written()
+        self.void(first["result_id"])
+        status, r = self.put(key="k1", match="3")  # same Idempotency-Key and body as the voided write
+        self.assertEqual((status, r["replayed"]), (200, False))
+        self.assertNotEqual(r["result_id"], first["result_id"])
+
+    def test_voiding_twice_is_a_replay_and_writes_nothing(self):
+        first = self.written()
+        self.void(first["result_id"])
+        status, r = self.void(first["result_id"], reason="a different reason")
+        self.assertEqual((status, r["replayed"], r["reason"]), (200, True, "wrong amount"))
+        self.assertEqual(self.version(), 3)
+        self.assertEqual(len(self.srv.store.voids[CLAIM]), 1)
+
+    def test_only_the_latest_result_can_be_voided(self):
+        first = self.written()
+        self.void(first["result_id"])
+        second = self.put(body(confidence=0.5), key="k2", match="3")[1]
+        status, r = self.void(first["result_id"], reason="again?")  # first is already voided, so this is a replay
+        self.assertTrue(r["replayed"])
+        status, r = self.void("TR-000000000000")
+        self.assertEqual((status, r["code"]), (409, "RESULT_NOT_LATEST"))
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[1]["result_id"], second["result_id"])
+
+    def test_no_result_to_void_is_404(self):
+        status, r = self.void("TR-000000000000")
+        self.assertEqual((status, r["code"]), (404, "NO_RESULT_TO_VOID"))
+        self.assertEqual(self.version(), 1)
+
+    def test_a_human_decision_is_never_voided(self):
+        first = self.written()
+        self.srv.store.record_human_decision(CLAIM, "alice", "approved")
+        status, r = self.void(first["result_id"])
+        self.assertEqual((status, r["code"]), (409, "HUMAN_DECISION_PRESENT"))
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[1]["result_id"], first["result_id"])
+
+    def test_only_a_person_in_scope_may_void(self):
+        first = self.written()
+        rid = first["result_id"]
+        self.assertEqual(self.void(rid, who=self.agent)[1]["code"], "ROLE_NOT_ALLOWED")   # an agent cannot void its own result
+        self.assertEqual(self.void(rid, who=self.bob)[0], 403)                            # bob's adjuster, alice's claim
+        self.assertEqual(self.void(rid, who="clmsn_bogus")[0], 401)
+        self.assertEqual(self.call("PUT", f"/claims/{CLAIM}/triage-result/void", None, {"result_id": rid, "reason": "x"})[0], 401)
+        self.assertEqual(self.version(), 2)  # none of those changed anything
+        self.assertEqual(self.void(rid, who=self.lead)[0], 200)   # a lead may
+
+    def test_unknown_claim_and_bad_bodies(self):
+        rid = self.written()["result_id"]
+        self.assertEqual(self.void(rid, claim="CLM-NOPE")[0], 404)
+        for bad in ({}, {"result_id": rid}, {"reason": "x"}, {"result_id": rid, "reason": ""}, {"result_id": rid, "reason": "   "},
+                    {"result_id": rid, "reason": "x" * 501}, {"result_id": 5, "reason": "x"}, {"result_id": rid, "reason": "x", "extra": 1}):
+            status, r = self.call("PUT", f"/claims/{CLAIM}/triage-result/void", self.alice, bad)
+            self.assertEqual((status, r["code"]), (422, "INVALID_BODY"), bad)
+        status, r = self.call("PUT", f"/claims/{CLAIM}/triage-result/void", self.alice, raw=b"{nope")
+        self.assertEqual((status, r["code"]), (422, "INVALID_JSON"))
+        self.assertEqual(self.version(), 2)
+
+    def test_other_methods_on_the_void_route_are_refused(self):
+        self.written()
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result/void", self.alice)[0], 404)
+        self.assertEqual(self.call("POST", f"/claims/{CLAIM}/triage-result/void", self.alice, {})[0], 405)
+
+    def test_a_void_survives_a_restart(self):
+        first = self.written()
+        self.void(first["result_id"])
+        self.stop()
+        self.start(Path(self.tmp.name))
+        self.assertEqual(self.version(), 3)
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[0], 404)
+        self.assertTrue(self.void(first["result_id"])[1]["replayed"])
+        status, r = self.put(key="k1", match="3")  # the voided key stays retired after a restart too
+        self.assertEqual((status, r["replayed"]), (200, False))
+
+    def test_the_void_is_in_the_audit_log_and_the_metrics(self):
+        first = self.written()
+        self.void(first["result_id"], who=self.agent)
+        self.void(first["result_id"])
+        self.void(first["result_id"])
+        lines = [json.loads(x) for x in (Path(self.tmp.name) / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        voids = [x for x in lines if x["action"] == "triage_result.void.write"]
+        self.assertEqual([(x["decision"], x["status"]) for x in voids], [("deny", 403), ("allow", 200), ("allow", 200)])
+        self.assertTrue(all(x["resource"] == f"claim:{CLAIM}" for x in voids))
+        text = self.srv.metrics.render()
+        self.assertIn('claimsense_api_triage_voids_total{outcome="voided"} 1', text)
+        self.assertIn('claimsense_api_triage_voids_total{outcome="replayed"} 1', text)
+        self.assertIn('claimsense_api_triage_voids_total{outcome="ROLE_NOT_ALLOWED"} 1', text)
+        self.assertIn("claimsense_api_voided_results 1", text)
+        self.assertNotIn(first["result_id"], text)  # ids never become labels
+
+    def test_the_queue_gauge_ignores_a_voided_result(self):
+        first = self.written()
+        self.assertIn('claimsense_api_latest_results_by_queue{queue="AUTO_APPROVE"} 1', self.srv.metrics.render())
+        self.void(first["result_id"])
+        self.assertNotIn('queue="AUTO_APPROVE"', self.srv.metrics.render())
+
+    def test_the_void_helper_script_shows_first_and_voids_only_with_yes(self):
+        import contextlib
+        import importlib.util
+        import io
+        import os
+        spec = importlib.util.spec_from_file_location("void_result", Path(__file__).resolve().parents[3] / "labs" / "void_result.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        first = self.written()
+        env = {"CLAIMSENSE_API_KEY": self.alice, "CLAIMSENSE_BASE_URL": self.base}
+        argv = ["--claim", CLAIM, "--reason", "wrong amount"]
+        with unittest.mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(mod.main(argv), 0)
+            self.assertIn("would void", out.getvalue())
+            self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[0], 200)  # a dry run changes nothing
+            self.assertEqual(mod.main(argv + ["--yes"]), 0)
+        self.assertEqual(self.call("GET", f"/claims/{CLAIM}/triage-result", self.alice)[0], 404)
+        self.assertEqual(self.srv.store.voids[CLAIM][0]["result_id"], first["result_id"])
+        with unittest.mock.patch.dict(os.environ, {**env, "CLAIMSENSE_API_KEY": self.agent}), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.put(body(confidence=0.5), key="k2", match="3")
+            self.assertEqual(mod.main(argv + ["--yes"]), 1)  # an agent key is refused
+        with unittest.mock.patch.dict(os.environ, {"CLAIMSENSE_API_KEY": ""}), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(mod.main(argv), 2)
+
+    def test_a_failed_persist_voids_nothing_and_is_retryable(self):
+        with tempfile.TemporaryDirectory() as t:
+            store = Store(state_path=Path(t) / "state.jsonl")
+            rid = store.write_triage_result(CLAIM, "k", body(), 1)["result_id"]
+            store._state_path = Path(t) / "missing-dir" / "state.jsonl"
+            with self.assertRaises(WriteError) as cm:
+                store.void_triage_result(CLAIM, rid, "alice", "x")
+            self.assertEqual((cm.exception.status, cm.exception.code, cm.exception.retryable), (503, "STORE_UNAVAILABLE", True))
+            self.assertEqual(store.latest_result(CLAIM)["result_id"], rid)
+            self.assertEqual(store.claims[CLAIM]["version"], 2)
+            store._state_path = Path(t) / "state.jsonl"
+            self.assertFalse(store.void_triage_result(CLAIM, rid, "alice", "x")["replayed"])
 
 
 if __name__ == "__main__":

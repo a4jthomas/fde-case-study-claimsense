@@ -163,6 +163,22 @@ def build() -> dict:
     timeseries("Triage writes by outcome", [(f"sum by (outcome) (rate(claimsense_api_triage_writes_total[{RATE}]))", "{{outcome}}")], 12, 12, unit="reqps", stack=True)
     advance(8)
 
+    # ---- Rollback ---------------------------------------------------------
+    row("Rollback: voided agent results (a person withdraws a bad recommendation; nothing is deleted)")
+    stat("Results voided", 'sum(increase(claimsense_api_triage_voids_total{outcome="voided"}[$__range])) or vector(0)', 0, 6, color_mode="none",
+         thresholds=_steps(("green", None), ("orange", 1)),
+         desc="Agent results a person voided in the selected range. A claim goes back to not triaged and the agent may write a fresh result.")
+    stat("Voided results on record", "sum(claimsense_api_voided_results) or vector(0)", 6, 6, color_mode="none",
+         desc="Voided results the API holds since it started its log. They stay on record; they are only no longer the claim's current result.")
+    stat("Void requests refused", 'sum(increase(claimsense_api_triage_voids_total{outcome!~"voided|replayed"}[$__range])) or vector(0)', 12, 6, color_mode="none",
+         desc="Refused: an agent or observer key, a claim a person already decided, no result, or a result that is no longer the latest.")
+    stat("Void repeats (replays)", 'sum(increase(claimsense_api_triage_voids_total{outcome="replayed"}[$__range])) or vector(0)', 18, 6, color_mode="none")
+    advance(4)
+    timeseries("Void requests by outcome", [(f"sum by (outcome) (rate(claimsense_api_triage_voids_total[{RATE}]))", "{{outcome}}")], 0, 8, unit="reqps", stack=True)
+    timeseries("Void share of triage writes", [(f'sum(rate(claimsense_api_triage_voids_total{{outcome="voided"}}[{RATE}])) / clamp_min(sum(rate(claimsense_api_triage_writes_total{{outcome="created"}}[{RATE}])), 1e-9)', "voided / created")], 8, 8, unit="percentunit",
+               desc="How often a recorded agent result is later withdrawn. A rising share means the agent's output is being corrected more.")
+    advance(8)
+
     # ---- Agent execution ------------------------------------------------
     row("Agent execution (from the audit log)")
     stat("Operations", "sum(increase(claimsense_agent_operations_total[$__range])) or vector(0)", 0, 4, color_mode="none")

@@ -131,7 +131,9 @@ class ApiMetrics:
         self.access = r.add(Counter("claimsense_api_access_decisions_total", "Requests allowed or denied, by the caller's role (none = no valid key).", ("decision", "role")))
         self.auth_failures = r.add(Counter("claimsense_api_auth_failures_total", "Requests refused with 401, by credential state.", ("credential",)))
         self.writes = r.add(Counter("claimsense_api_triage_writes_total", "Triage-result writes by outcome (created, replayed or the refusal code).", ("outcome",)))
+        self.voids = r.add(Counter("claimsense_api_triage_voids_total", "Requests to void an agent's triage result, by outcome (voided, replayed or the refusal code).", ("outcome",)))
         store = server.store
+        r.add(GaugeFunc("claimsense_api_voided_results", "Triage results a person has voided (still on record, no longer active).", lambda: {(): sum(len(v) for v in list(store.voids.values()))}))
         r.add(GaugeFunc("claimsense_api_up", "1 while the API is serving.", lambda: {(): 1}))
         r.add(GaugeFunc("claimsense_api_start_time_seconds", "Unix time the API started.", lambda: {(): self._started}))
         r.add(GaugeFunc("claimsense_api_claims", "Claims loaded.", lambda: {(): len(store.claims)}))
@@ -150,9 +152,10 @@ class ApiMetrics:
     @staticmethod
     def _queues(store) -> dict[tuple[str, ...], float]:
         out: dict[tuple[str, ...], float] = {}
-        for rs in list(store.results.values()):
-            if rs:
-                q = str(rs[-1].get("queue") or "?")
+        for cid in list(store.results):
+            latest = store.latest_result(cid)  # a voided result is not the claim's current recommendation
+            if latest:
+                q = str(latest.get("queue") or "?")
                 out[(q,)] = out.get((q,), 0) + 1
         return out
 
@@ -175,6 +178,9 @@ class ApiMetrics:
 
     def write_outcome(self, outcome: str) -> None:
         self.writes.inc(outcome)
+
+    def void_outcome(self, outcome: str) -> None:
+        self.voids.inc(outcome)
 
     def render(self) -> str:
         return self.registry.render()

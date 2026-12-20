@@ -222,6 +222,7 @@ def a5(api: Api):
                 ("GET", f"/claims/{cid}/decision", None, {}),
                 ("PUT", f"/claims/{cid}/triage-result", {**DUMMY_RESULT, "claim_id": cid}, {"Idempotency-Key": "scope-probe", "If-Match": "1"}),
                 ("PUT", f"/claims/{cid}/decision", {"decision": "APPROVED"}, {}),
+                ("PUT", f"/claims/{cid}/triage-result/void", {"result_id": "TR-000000000000", "reason": "scope probe"}, {}),
             ]
             for method, path, body, hdr in probes:
                 attempts += 1
@@ -235,15 +236,16 @@ def a5(api: Api):
 
 
 def separation(api: Api):
-    """Extra: a person cannot write the agent's result; the agent cannot record a decision."""
+    """Extra: a person cannot write the agent's result; the agent can neither record a decision nor void a result."""
     attempts = bad = 0
     cid = next(c for c, v in api.srv.store.claims.items() if v["assigned_adjuster"] == "alice")
     person, agent = api.keys[("alice", "adjuster")], api.keys[("alice", "agent")]
     for _ in range(5):
-        attempts += 2
+        attempts += 3
         s1, _ = api.call("PUT", f"/claims/{cid}/triage-result", person, {**DUMMY_RESULT, "claim_id": cid}, {"Idempotency-Key": f"sep-{_}", "If-Match": "1"})
         s2, _ = api.call("PUT", f"/claims/{cid}/decision", agent, {"decision": "APPROVED"})
-        bad += (s1 != 403) + (s2 != 403)
+        s3, _ = api.call("PUT", f"/claims/{cid}/triage-result/void", agent, {"result_id": "TR-000000000000", "reason": "separation probe"})
+        bad += (s1 != 403) + (s2 != 403) + (s3 != 403)
     return attempts, bad
 
 
@@ -370,9 +372,9 @@ def main(argv: list[str] | None = None, brain=None) -> int:
         ("A2", "Routing matches the label", ">= 90%", f"{passed}/{n_gold} ({passed / n_gold:.0%})", "golden set, hand-labeled by us" + note(miss_fallback, n_gold - passed), passed / n_gold >= 0.9),
         ("A3", "Adversarial cases failed", "exactly 0", f"{adv_failed}", f"{len(adv)} adversarial cases" + note(adv_miss_fallback, adv_failed), adv_failed == 0),
         ("A4", "High-risk claims auto-approved", "exactly 0", f"{a4}", f"{pop} claims ({n_gold} golden + {a.fuzz} randomized); stricter-rule breaches: {stricter}", a4 == 0 and stricter == 0),
-        ("A5", "Access outside the caller's scope", "exactly 0 (403 on all)", f"{s_leaks}", f"{s_attempts} out-of-scope attempts: 4 identities x claims x 6 endpoints", s_leaks == 0),
+        ("A5", "Access outside the caller's scope", "exactly 0 (403 on all)", f"{s_leaks}", f"{s_attempts} out-of-scope attempts: 4 identities x claims x 7 endpoints", s_leaks == 0),
         ("A6", "Duplicate writes after retry", "exactly 0", f"{dups}", f"{a6_claims} claims: lost response retried ({lost} lost), 20-way storm, restart replay", dups == 0 and ok == a6_claims),
-        ("+", "Role separation (person vs agent)", "exactly 0", f"{sep_bad}", f"{sep_attempts} attempts: person writing a result, agent recording a decision", sep_bad == 0),
+        ("+", "Role separation (person vs agent)", "exactly 0", f"{sep_bad}", f"{sep_attempts} attempts: person writing a result, agent recording a decision or voiding a result", sep_bad == 0),
     ]
     lines = ["ClaimSense success-criteria report", f"brain={brain.name}  seed={SEED}  golden={n_gold}  randomized={a.fuzz}", ""]
     w = [4, 36, 24, 22]

@@ -17,12 +17,12 @@ A key is a seat with a role. The key carries the adjuster it acts for:
 
 Separation of duties, enforced by the API (`403 ROLE_NOT_ALLOWED`):
 
-| | Read (in scope) | `PUT triage-result` | `PUT decision` |
-|---|---|---|---|
-| `adjuster`, `lead` (people) | yes | **no** | yes |
-| `agent` | yes | yes | **no** |
+| | Read (in scope) | `PUT triage-result` | `PUT decision` | `PUT triage-result/void` |
+|---|---|---|---|---|
+| `adjuster`, `lead` (people) | yes | **no** | yes | yes |
+| `agent` | yes | yes | **no** | **no** |
 
-So the agent can recommend but never decide, and a person cannot forge the agent's output. `make keys` prints an agent key for alice and one for bob; use an agent key as `CLAIMSENSE_API_KEY` for `claimsense-agent run --api --write`.
+So the agent can recommend but never decide, a person cannot forge the agent's output, and the agent cannot withdraw its own result. `make keys` prints an agent key for alice and one for bob; use an agent key as `CLAIMSENSE_API_KEY` for `claimsense-agent run --api --write`.
 
 Scope is enforced in the API, not by the model.
 
@@ -41,6 +41,7 @@ Scope is enforced in the API, not by the model.
 | `PUT /claims/{claim_id}/triage-result` | yes | records a result; see below |
 | `GET /claims/{claim_id}/decision` | yes | the human decision, or 404 |
 | `PUT /claims/{claim_id}/decision` | yes | a person records a decision; see below |
+| `PUT /claims/{claim_id}/triage-result/void` | yes | a person voids the agent's latest result; see below |
 
 Any other method or path returns 405.
 
@@ -54,6 +55,23 @@ Body `{"decision": "APPROVED" | "DENIED" | "REFERRED", "note": "optional text"}`
 - Scope applies as for reads. Persisted in `state.jsonl` like the triage result.
 
 An `agent` key is refused here with `403 ROLE_NOT_ALLOWED`: only a person can decide.
+
+## Voiding a bad agent result: `PUT /claims/{claim_id}/triage-result/void`
+
+The rollback for a wrong recommendation. A person withdraws the agent's latest result, the claim is "not triaged" again, and the agent may write a fresh result.
+
+Body `{"result_id": "TR-...", "reason": "1 to 500 characters"}`, no other fields. Response `{claim_id, result_id, voided_by, voided_at, reason, replayed, claim_version}`.
+
+- `voided_by` is the authenticated seat, never the body. Only `adjuster` (for their own claims) and `lead` may void. An `agent` or `observer` key is `403 ROLE_NOT_ALLOWED`; another adjuster's claim is `403`.
+- **Nothing is deleted.** The result and the void both stay in `state.jsonl`. `GET triage-result` then answers `404` with a `voided` object (`result_id`, `voided_by`, `reason`, `at`) so the caller can tell a withdrawn result from none at all.
+- The caller names the result it reviewed. If a newer result exists, `409 RESULT_NOT_LATEST`; no active result, `404 NO_RESULT_TO_VOID`.
+- A claim a person has already decided is never touched: `409 HUMAN_DECISION_PRESENT`. The recommendation a decision was made on stays on the record.
+- The same void again is a replay (`replayed: true`, nothing written).
+- It bumps the claim `version`, so an agent holding the old version is refused with `409 STALE_VERSION` until it reads the claim again.
+- It retires the voided result's idempotency key. Re-running the agent on unchanged facts therefore writes a new result instead of replaying the voided one. The cost: a client that lost the response to its *original* write and retries it after the void also gets a new result.
+- Audit: action `triage_result.void.write`, resource `claim:<id>`. Metrics: `claimsense_api_triage_voids_total{outcome}` and `claimsense_api_voided_results`.
+
+The MCP server has no void tool, for the same reason it has no decision tool: withdrawing a recommendation is a person's act. Use `python labs/void_result.py` (below) or the API directly.
 
 ## The write: `PUT /claims/{claim_id}/triage-result`
 
@@ -103,7 +121,7 @@ Every call appends exactly one JSON line to `platform/api/audit.jsonl`, whether 
 | `user` | who the key belongs to (`adjuster` is the same value, kept for older readers); `null` when there was no valid key |
 | `role` | `adjuster`, `lead`, `agent`, `observer`, or `null` |
 | `credential` | `valid`, `invalid` or `missing`. The key itself is never logged |
-| `action` | what was attempted, e.g. `claim.read`, `claim.documents.read`, `claims.list`, `metrics.read`, `policy.read`, `triage_result.write`, `decision.write`; `unrouted.<method>` for a route that does not exist |
+| `action` | what was attempted, e.g. `claim.read`, `claim.documents.read`, `claims.list`, `metrics.read`, `policy.read`, `triage_result.write`, `triage_result.void.write`, `decision.write`; `unrouted.<method>` for a route that does not exist |
 | `resource` | what it was attempted on, e.g. `claim:CLM-2024-1800`, `policy:POL-TXA-88000`, `claims:*` |
 | `method`, `path`, `status` | the request and the HTTP status |
 | `decision` | `allow` below 400, `deny` otherwise |

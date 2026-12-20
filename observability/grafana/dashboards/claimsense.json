@@ -1455,7 +1455,7 @@
     {
       "id": 27,
       "type": "row",
-      "title": "Agent execution (from the audit log)",
+      "title": "Rollback: voided agent results (a person withdraws a bad recommendation; nothing is deleted)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1468,6 +1468,361 @@
     {
       "id": 28,
       "type": "stat",
+      "title": "Results voided",
+      "description": "Agent results a person voided in the selected range. A claim goes back to not triaged and the agent may write a fresh result.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_api_triage_voids_total{outcome=\"voided\"}[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Voided results on record",
+      "description": "Voided results the API holds since it started its log. They stay on record; they are only no longer the claim's current result.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(claimsense_api_voided_results) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Void requests refused",
+      "description": "Refused: an agent or observer key, a claim a person already decided, no result, or a result that is no longer the latest.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_api_triage_voids_total{outcome!~\"voided|replayed\"}[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Void repeats (replays)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(increase(claimsense_api_triage_voids_total{outcome=\"replayed\"}[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Void requests by outcome",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 38
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum by (outcome) (rate(claimsense_api_triage_voids_total[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Void share of triage writes",
+      "description": "How often a recorded agent result is later withdrawn. A rising share means the agent's output is being corrected more.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "claimsense-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 38
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claimsense-prom"
+          },
+          "expr": "sum(rate(claimsense_api_triage_voids_total{outcome=\"voided\"}[$__rate_interval])) / clamp_min(sum(rate(claimsense_api_triage_writes_total{outcome=\"created\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "voided / created",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "row",
+      "title": "Agent execution (from the audit log)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "panels": []
+    },
+    {
+      "id": 35,
+      "type": "stat",
       "title": "Operations",
       "description": "",
       "datasource": {
@@ -1478,7 +1833,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1524,7 +1879,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 36,
       "type": "stat",
       "title": "Triage runs",
       "description": "",
@@ -1536,7 +1891,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1582,7 +1937,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 37,
       "type": "stat",
       "title": "Auto-approved share",
       "description": "",
@@ -1594,7 +1949,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1641,7 +1996,7 @@
       }
     },
     {
-      "id": 31,
+      "id": 38,
       "type": "stat",
       "title": "Sent to a person",
       "description": "",
@@ -1653,7 +2008,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1700,7 +2055,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 39,
       "type": "stat",
       "title": "Failed operations",
       "description": "",
@@ -1712,7 +2067,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1762,7 +2117,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 40,
       "type": "stat",
       "title": "Last agent activity",
       "description": "Seconds since the newest audit record.",
@@ -1774,7 +2129,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 34
+        "y": 47
       },
       "targets": [
         {
@@ -1821,7 +2176,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 41,
       "type": "timeseries",
       "title": "Triage runs by queue",
       "description": "",
@@ -1833,7 +2188,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 38
+        "y": 51
       },
       "targets": [
         {
@@ -1874,7 +2229,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 42,
       "type": "timeseries",
       "title": "Operations by status",
       "description": "",
@@ -1886,7 +2241,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 38
+        "y": 51
       },
       "targets": [
         {
@@ -1927,7 +2282,7 @@
       }
     },
     {
-      "id": 36,
+      "id": 43,
       "type": "timeseries",
       "title": "Operation duration (p95)",
       "description": "Computed over a 1-hour window because agent operations arrive in bursts.",
@@ -1939,7 +2294,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 46
+        "y": 59
       },
       "targets": [
         {
@@ -1980,7 +2335,7 @@
       }
     },
     {
-      "id": 37,
+      "id": 44,
       "type": "bargauge",
       "title": "Slowest pipeline steps (p95)",
       "description": "Where a triage run spends its time.",
@@ -1992,7 +2347,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 46
+        "y": 59
       },
       "targets": [
         {
@@ -2036,7 +2391,7 @@
       }
     },
     {
-      "id": 38,
+      "id": 45,
       "type": "row",
       "title": "Safety signals",
       "collapsed": false,
@@ -2044,12 +2399,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 67
       },
       "panels": []
     },
     {
-      "id": 39,
+      "id": 46,
       "type": "stat",
       "title": "Guardrail blocks",
       "description": "The output tripwire withheld a payment statement that had no policy citation. Fails safe: the claim goes to a person.",
@@ -2061,7 +2416,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 55
+        "y": 68
       },
       "targets": [
         {
@@ -2111,7 +2466,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 47,
       "type": "stat",
       "title": "Injection quarantined",
       "description": "Claim text or a claim document looked like an instruction to the model and was withheld from it.",
@@ -2123,7 +2478,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 55
+        "y": 68
       },
       "targets": [
         {
@@ -2169,7 +2524,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 48,
       "type": "stat",
       "title": "Model degraded",
       "description": "The model failed or was refused and the templated wording was used instead.",
@@ -2181,7 +2536,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 55
+        "y": 68
       },
       "targets": [
         {
@@ -2231,7 +2586,7 @@
       }
     },
     {
-      "id": 42,
+      "id": 49,
       "type": "stat",
       "title": "Evidence insufficient",
       "description": "A required document was missing or still being read.",
@@ -2243,7 +2598,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 55
+        "y": 68
       },
       "targets": [
         {
@@ -2289,7 +2644,7 @@
       }
     },
     {
-      "id": 43,
+      "id": 50,
       "type": "row",
       "title": "Model usage and estimated cost",
       "collapsed": false,
@@ -2297,12 +2652,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 59
+        "y": 72
       },
       "panels": []
     },
     {
-      "id": 44,
+      "id": 51,
       "type": "stat",
       "title": "Estimated model cost",
       "description": "Estimated spend in the selected time range: tokens from the audit log times the list prices in model_prices.json. An estimate, not an invoice.",
@@ -2314,7 +2669,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2361,7 +2716,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 52,
       "type": "stat",
       "title": "Cost per model call",
       "description": "Estimated spend divided by model calls (successful and failed) in the range.",
@@ -2373,7 +2728,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2420,7 +2775,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 53,
       "type": "stat",
       "title": "Projected 30 days",
       "description": "The spend in the selected range scaled to 30 days. Only as good as the range: a quiet or busy range gives a poor projection.",
@@ -2432,7 +2787,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2479,7 +2834,7 @@
       }
     },
     {
-      "id": 47,
+      "id": 54,
       "type": "stat",
       "title": "Total in the audit log",
       "description": "Estimated spend across every record in the audit log, since it began.",
@@ -2491,7 +2846,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2538,7 +2893,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 55,
       "type": "stat",
       "title": "Unpriced model calls",
       "description": "Calls to a model that has no entry in model_prices.json. Their tokens are counted but their cost is not, so the estimate is too low until a price is added.",
@@ -2550,7 +2905,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2600,7 +2955,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 56,
       "type": "stat",
       "title": "Price table age (days)",
       "description": "How old the list prices behind the estimate are. Provider prices change.",
@@ -2612,7 +2967,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 60
+        "y": 73
       },
       "targets": [
         {
@@ -2667,7 +3022,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 57,
       "type": "timeseries",
       "title": "Estimated cost by brain",
       "description": "USD per interval, estimated from tokens and the price table. The offline mock brain costs nothing.",
@@ -2679,7 +3034,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 77
       },
       "targets": [
         {
@@ -2720,7 +3075,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 58,
       "type": "timeseries",
       "title": "Estimated cost: input vs output tokens",
       "description": "",
@@ -2732,7 +3087,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 77
       },
       "targets": [
         {
@@ -2773,7 +3128,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 59,
       "type": "timeseries",
       "title": "Tokens by brain",
       "description": "The offline mock brain uses none. Token totals come from each provider's own response.",
@@ -2785,7 +3140,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 72
+        "y": 85
       },
       "targets": [
         {
@@ -2826,7 +3181,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 60,
       "type": "timeseries",
       "title": "Model calls",
       "description": "",
@@ -2838,7 +3193,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 72
+        "y": 85
       },
       "targets": [
         {
@@ -2879,7 +3234,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 61,
       "type": "row",
       "title": "Quality gates (latest run of each)",
       "collapsed": false,
@@ -2887,12 +3242,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 80
+        "y": 93
       },
       "panels": []
     },
     {
-      "id": 55,
+      "id": 62,
       "type": "stat",
       "title": "Golden gate",
       "description": "",
@@ -2904,7 +3259,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -2968,7 +3323,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 63,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -2980,7 +3335,7 @@
         "h": 4,
         "w": 2,
         "x": 4,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3026,7 +3381,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 64,
       "type": "stat",
       "title": "Narrative evaluator",
       "description": "",
@@ -3038,7 +3393,7 @@
         "h": 4,
         "w": 4,
         "x": 6,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3102,7 +3457,7 @@
       }
     },
     {
-      "id": 58,
+      "id": 65,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -3114,7 +3469,7 @@
         "h": 4,
         "w": 2,
         "x": 10,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3160,7 +3515,7 @@
       }
     },
     {
-      "id": 59,
+      "id": 66,
       "type": "stat",
       "title": "promptfoo grader",
       "description": "",
@@ -3172,7 +3527,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3236,7 +3591,7 @@
       }
     },
     {
-      "id": 60,
+      "id": 67,
       "type": "stat",
       "title": "Cases scored",
       "description": "Cases scored by the latest run.",
@@ -3248,7 +3603,7 @@
         "h": 4,
         "w": 2,
         "x": 16,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3294,7 +3649,7 @@
       }
     },
     {
-      "id": 61,
+      "id": 68,
       "type": "stat",
       "title": "Golden gate age",
       "description": "Seconds since the golden gate last ran. A stale gate is no assurance.",
@@ -3306,7 +3661,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 81
+        "y": 94
       },
       "targets": [
         {
@@ -3353,7 +3708,7 @@
       }
     },
     {
-      "id": 62,
+      "id": 69,
       "type": "row",
       "title": "Work state (what the API holds now)",
       "collapsed": false,
@@ -3361,12 +3716,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 85
+        "y": 98
       },
       "panels": []
     },
     {
-      "id": 63,
+      "id": 70,
       "type": "bargauge",
       "title": "Latest result by queue",
       "description": "Claims whose latest recorded triage result sits in each queue.",
@@ -3378,7 +3733,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 86
+        "y": 99
       },
       "targets": [
         {
@@ -3422,7 +3777,7 @@
       }
     },
     {
-      "id": 64,
+      "id": 71,
       "type": "bargauge",
       "title": "Human decisions",
       "description": "",
@@ -3434,7 +3789,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 86
+        "y": 99
       },
       "targets": [
         {
@@ -3478,7 +3833,7 @@
       }
     },
     {
-      "id": 65,
+      "id": 72,
       "type": "bargauge",
       "title": "Keys by role",
       "description": "Counts only; no key or name is exported.",
@@ -3490,7 +3845,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 86
+        "y": 99
       },
       "targets": [
         {

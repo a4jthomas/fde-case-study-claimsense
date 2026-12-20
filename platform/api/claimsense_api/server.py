@@ -8,7 +8,8 @@
     GET /api/v1/claims/{claim_id}/documents
     GET /api/v1/policies/{policy_id}
     GET /api/v1/claims/{claim_id}/triage-result      latest recorded result
-    PUT /api/v1/claims/{claim_id}/triage-result      the only write; idempotent
+    PUT /api/v1/claims/{claim_id}/triage-result      the agent's write; idempotent
+    PUT /api/v1/claims/{claim_id}/triage-result/void a person voids the agent's latest result (append-only)
 
 Scope is enforced here, never in the model: role ``adjuster`` sees only claims
 assigned to them, role ``lead`` sees all, role ``agent`` acts for one adjuster (their scope) and
@@ -49,6 +50,8 @@ _CLAIM_DOCS = re.compile(rf"^{PREFIX}/claims/([\w-]+)/documents$")
 _POLICY = re.compile(rf"^{PREFIX}/policies/([\w-]+)$")
 _TRIAGE = re.compile(rf"^{PREFIX}/claims/([\w-]+)/triage-result$")
 _DECISION = re.compile(rf"^{PREFIX}/claims/([\w-]+)/decision$")
+_VOID = re.compile(rf"^{PREFIX}/claims/([\w-]+)/triage-result/void$")
+MAX_VOID_REASON = 500
 DECISIONS = {"APPROVED", "DENIED", "REFERRED"}
 MAX_NOTE = 2000
 MAX_BODY_BYTES = 64 * 1024
@@ -72,7 +75,8 @@ def classify(method: str, raw_path: str) -> tuple[str, str]:
     else:
         noun = resource = ""
         for rx, n, kind in ((_CLAIM_DOCS, "claim.documents", "claim"), (_CLAIM, "claim", "claim"), (_POLICY, "policy", "policy"),
-                            (_TRIAGE, "triage_result", "claim"), (_DECISION, "decision", "claim")):
+                            (_VOID, "triage_result.void", "claim"), (_TRIAGE, "triage_result", "claim"),
+                            (_DECISION, "decision", "claim")):
             m = rx.match(path)
             if m:
                 noun, resource = n, f"{kind}:{m.group(1)}"
@@ -280,6 +284,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
             latest = st.latest_result(claim["claim_id"])
             if latest is None:
+                voided = st.latest_void(claim["claim_id"])
+                if voided:  # say so, so the caller knows a person withdrew the last result rather than none ever existing
+                    return self._send(404, {"error": "the triage result was voided; none is active", "voided": voided}, who)
                 return self._send(404, {"error": "no triage result recorded for this claim"}, who)
             return self._send(200, latest, who)
 
@@ -309,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
         if _DECISION.match(path):
             return self._put_decision(_DECISION.match(path).group(1))
+        if _VOID.match(path):
+            return self._put_void(_VOID.match(path).group(1))
         m = _TRIAGE.match(path)
         if not m:
             return self._read_only()
@@ -351,6 +360,43 @@ class Handler(BaseHTTPRequestHandler):
             self.server.metrics.write_outcome(e.code)
             return self._error(e.status, e.code, e.message, who, e.retryable)
         self.server.metrics.write_outcome("replayed" if result.get("replayed") else "created")
+        return self._send(200, result, who)
+
+    def _put_void(self, claim_id: str) -> None:
+        """A person voids the agent's latest result. Who voided comes from the key, never the body."""
+        p = self._principal()
+        if p is None:
+            return self._unauthorized()
+        who = p["adjuster"]
+        if p["role"] not in ("adjuster", "lead"):
+            self.server.metrics.void_outcome("ROLE_NOT_ALLOWED")
+            return self._error(403, "ROLE_NOT_ALLOWED", "only a person (an adjuster or a lead) may void a triage result; an agent cannot void its own", who)
+        claim = self.server.store.claims.get(claim_id)
+        if claim is None:
+            return self._send(404, {"error": "claim not found"}, who)
+        if not self._can_see(p, claim):
+            return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY_BYTES:
+            self.close_connection = True
+            return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
+        try:
+            body = json.loads(self.rfile.read(length) or b"null")
+        except (ValueError, UnicodeDecodeError):
+            return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
+        rid, reason = (body.get("result_id"), body.get("reason")) if isinstance(body, dict) else (None, None)
+        if (not isinstance(body, dict) or set(body) - {"result_id", "reason"} or not isinstance(rid, str) or not rid.strip()
+                or len(rid) > 64 or not isinstance(reason, str) or not reason.strip() or len(reason) > MAX_VOID_REASON):
+            return self._error(422, "INVALID_BODY", f"body must be {{result_id: the result to void, reason: 1 to {MAX_VOID_REASON} characters}}", who)
+        try:
+            result = self.server.store.void_triage_result(claim_id, rid.strip(), who, reason.strip())
+        except WriteError as e:
+            self.server.metrics.void_outcome(e.code)
+            return self._error(e.status, e.code, e.message, who, e.retryable)
+        self.server.metrics.void_outcome("replayed" if result.get("replayed") else "voided")
         return self._send(200, result, who)
 
     def _put_decision(self, claim_id: str) -> None:

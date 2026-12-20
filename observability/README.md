@@ -74,6 +74,7 @@ cd ../..
 | Service health | API up, requests per second, 5xx ratio, p95 latency, uptime, claims loaded, exporter up, audit-chain intact; requests by status; latency p50, p95, p99 |
 | Service-level objectives | availability, fast requests, agent success, error budget left (see below) |
 | Access control | allowed, denied, 401s, decisions recorded, keys, writes refused; allow vs deny by role; triage writes by outcome |
+| Rollback | agent results a person voided, voided results on record, void requests refused and repeated; void requests by outcome; void share of triage writes. How to void: [api-reference](../docs/api-reference.md#voiding-a-bad-agent-result-put-claimsclaim_idtriage-resultvoid) |
 | Agent execution | operations, triage runs, auto-approved share, sent to a person, failed operations, time since last activity; triage by queue; operations by status; operation duration; slowest pipeline steps |
 | Safety signals | guardrail blocks, injection quarantined, model degraded, evidence insufficient |
 | Model usage and estimated cost | estimated model cost, cost per model call, a 30-day projection, total in the audit log, unpriced model calls, price-table age; cost by brain and by input vs output; tokens by brain; model calls ok vs failed |
@@ -105,6 +106,7 @@ There is no Alertmanager, so alerts appear in Prometheus (Alerts tab) and nowher
 | ClaimSenseGoldenGateFailing | the latest golden-gate run failed | critical |
 | ClaimSenseEvaluatorFailing | the latest narrative or promptfoo evaluation failed | warning |
 | ClaimSenseAgentOperationErrors | an agent operation ended in `error` or `invalid` in the last hour | warning |
+| ClaimSenseAgentResultVoided | a person voided an agent triage result in the last hour | info |
 | ClaimSenseGuardrailBlocked | the output guardrail withheld a statement in the last hour | info |
 
 ## Metrics reference
@@ -120,6 +122,8 @@ API (`/api/v1/metrics`):
 | `claimsense_api_triage_writes_total` | outcome | `created`, `replayed`, or the refusal code |
 | `claimsense_api_latest_results_by_queue` | queue | claims whose latest recorded result is in each queue |
 | `claimsense_api_human_decisions` | decision | decisions people have recorded |
+| `claimsense_api_triage_voids_total` | outcome | void requests: `voided`, `replayed`, or the refusal code |
+| `claimsense_api_voided_results` | | agent results a person has voided (still on record) |
 | `claimsense_api_keys` | role | number of keys per role (counts only) |
 | `claimsense_api_claims`, `_policies`, `_up`, `_start_time_seconds` | | state and uptime |
 

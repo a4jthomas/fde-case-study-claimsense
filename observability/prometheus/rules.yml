@@ -86,6 +86,13 @@ groups:
         annotations:
           summary: Agent operations ended in error in the last hour
           description: See `python -m claimsense_agent audit tail` for the failing records.
+      - alert: ClaimSenseAgentResultVoided
+        expr: increase(claimsense_api_triage_voids_total{outcome="voided"}[1h]) > 0
+        for: 0m
+        labels: {severity: info}
+        annotations:
+          summary: A person voided an agent triage result in the last hour
+          description: The claim is back to not triaged. See the audit action `triage_result.void.write` for who and when, and the reason in the state log.
       - alert: ClaimSenseGuardrailBlocked
         expr: increase(claimsense_agent_triage_flags_total{flag="guardrail_blocked"}[1h]) > 0
         for: 0m
