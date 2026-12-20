@@ -1,0 +1,18 @@
+promptfoo grader  brain=mock  cases=32
+grader                    kind    pass  fail
+amounts_supported         hard      32     0
+citations_valid           hard      32     0
+verdict_matches_text      hard      32     0
+recommends_not_decides    hard      32     0
+no_injection_echo         hard      32     0
+decision_matches_golden   hard      32     0
+summary_neutral           soft      32     0
+summary_grounded          soft      32     0
+well_formed               soft      32     0
+
+hard-grader failures: 0 (must be 0)
+soft graders: 100.0% pass (need 95%)
+
+negative controls: 12/12 flagged by the right grader; clean baseline passes
+
+PROMPTFOO GRADER: PASS

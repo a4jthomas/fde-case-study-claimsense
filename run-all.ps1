@@ -4,14 +4,15 @@
       .\run-all.ps1               tests, then launch
       .\run-all.ps1 -SkipTests    launch only
       .\run-all.ps1 -SkipE2E      skip the browser tests (the slow step)
-      .\run-all.ps1 -OnlyE2E      run only the browser tests (step 5), no launch
+      .\run-all.ps1 -OnlyE2E      run only the browser tests (step 7), no launch
+      .\run-all.ps1 -WithPromptfoo  also run the promptfoo grader, the second evaluator (first use installs about 650 MB)
       .\run-all.ps1 -Stop         stop the API and console started by this script
 
   If PowerShell blocks the script:  powershell -ExecutionPolicy Bypass -File .\run-all.ps1
   Needs Python 3.10+ and Node 18+. Uses the offline mock brain: no accounts or keys needed.
   State (keys, audit log, triage results) lives in .run/ (git-ignored) and is rebuilt on every launch.
 #>
-param([switch]$SkipTests, [switch]$SkipE2E, [switch]$OnlyE2E, [switch]$Stop)
+param([switch]$SkipTests, [switch]$SkipE2E, [switch]$OnlyE2E, [switch]$WithPromptfoo, [switch]$Stop)
 
 $ErrorActionPreference = "Stop"
 $root   = $PSScriptRoot
@@ -46,6 +47,7 @@ function Wait-Url([string]$url, [string]$what) {
 if ($Stop) { Stop-Stack; Write-Host "Stopped."; exit 0 }
 
 if ($OnlyE2E -and ($SkipE2E -or $SkipTests)) { throw "-OnlyE2E cannot be combined with -SkipE2E or -SkipTests." }
+if ($WithPromptfoo -and ($OnlyE2E -or $SkipTests)) { throw "-WithPromptfoo adds a test step, so it cannot be combined with -OnlyE2E or -SkipTests." }
 
 # ---------------------------------------------------------------- browser tests only
 if ($OnlyE2E) {
@@ -76,6 +78,9 @@ if (-not $SkipTests) {
   $env:PYTHONPATH = "src"
   Step "4/7 Golden evaluation gate" { python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock }
   Step "5/7 Narrative evaluator (rule checks and negative controls)" { python -m claimsense_agent evaluate --mock --suite golden }
+  if ($WithPromptfoo) {
+    Step "5b Promptfoo grader, the second evaluator (installs promptfoo on first use)" { python "$root\evals\promptfoo\gate.py" --install }
+  }
   Pop-Location
 
   Step "6/7 Success-criteria report (A1-A6)" { python "$root\agent\tools\report.py" }

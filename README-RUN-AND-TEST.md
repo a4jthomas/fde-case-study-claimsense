@@ -116,6 +116,12 @@ Run only the browser tests (step 7), no launch:
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -OnlyE2E
 ```
 
+Also run the promptfoo grader, the second evaluator (the first use installs promptfoo, about 650 MB and a minute):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -WithPromptfoo
+```
+
 Stop the API and console it started:
 
 ```powershell
@@ -145,7 +151,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 221 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 242 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -187,6 +193,14 @@ cd ..
 
 The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 32 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
 
+### 5b. Optional: the second evaluator, built on promptfoo
+
+```powershell
+python evals/promptfoo/gate.py --install
+```
+
+A separate grader that uses [promptfoo](https://www.promptfoo.dev) with its own rule graders written in JavaScript (`evals/promptfoo/graders.js`), so it does not share code with step 5 and the two can disagree. The first run installs promptfoo from a lockfile into `evals/promptfoo/node_modules` (about 650 MB, about a minute; it needs Node 22.22.2, 24.15 or newer). After that, drop `--install`. It runs the 32 golden cases and 12 negative controls offline (about 10 seconds). Pass: `hard-grader failures: 0`, `negative controls: 12/12 flagged by the right grader` and `PROMPTFOO GRADER: PASS`. To see promptfoo's own report and tables, run `npx promptfoo view` in that folder. Details: [docs/evaluator.md](docs/evaluator.md).
+
 ### 6. The success-criteria report (A1 to A6)
 
 ```powershell
@@ -211,7 +225,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 221 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 242 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 55 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 32 of 32, adversarial 12 of 12, `GATE: PASS` |
@@ -413,6 +427,14 @@ cd ..
 ```
 
 It reports the rule checks on the live model's output, then a 1 to 5 judge score for faithfulness, clarity, neutrality and usefulness. **A failing result is a finding, not a bug in the command:** the first run against `gpt-4o-mini` failed on 10 of 32 cases because the model reworded "Recommend coverage denial" as "Coverage is denied" (a decision stated as taken) and, once, called a covered claim "not covered". The record is in [evidence/12-narrative-evaluation.txt](evidence/12-narrative-evaluation.txt). Add `--json result.json` to keep every case's text and scores.
+
+To grade the same live model with promptfoo's graders and its model-graded rubrics (about 190 calls, a few cents; it sends the claim text, the model's output and the computed facts to your provider):
+
+```powershell
+python evals/promptfoo/gate.py --judge
+```
+
+The promptfoo grader reaches the same 10 hard failures through its own JavaScript graders and adds model-graded rubrics (about 94%, 91% and 94% pass). Its record is in [evidence/13-promptfoo-grader-live.txt](evidence/13-promptfoo-grader-live.txt).
 
 ---
 

@@ -8,6 +8,7 @@ One codebase: a **claims data platform**, a **triage agent**, a **governed REST 
 make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 20 real + 12 adversarial cases
 make evaluate # narrative evaluator: scores the wording, with negative controls
+make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
 make test    # 45 unit tests (agent + API)
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
@@ -19,7 +20,7 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 
 **Host it on AWS with Amazon Bedrock:** [deploy/aws/README.md](deploy/aws/README.md) is a runbook for one small server (HTTPS front door, console, private API, Bedrock through an instance role, no stored AWS keys). The files have been syntax-checked but not yet run on AWS.
 
-**Evaluator:** besides the golden gate (which checks decisions), an evaluator scores the *wording* of every recommendation and model summary: rule checks, negative controls and an optional LLM judge. Run `make evaluate`; details in [docs/evaluator.md](docs/evaluator.md).
+**Evaluators:** besides the golden gate (which checks decisions), two independent evaluators score the *wording* of every recommendation and model summary: one in Python (`make evaluate`) and a second built on promptfoo with its own JavaScript graders (`make promptfoo`). Each has rule checks, negative controls and an optional LLM judge; details in [docs/evaluator.md](docs/evaluator.md).
 
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
 
@@ -74,6 +75,7 @@ evidence/     real captured output of the runs above
 | `make tripwire` | show the output guardrail blocking an uncited payment statement |
 | `make eval` / `make smoke` | golden gate / 20 real claims only |
 | `make evaluate` | narrative evaluator: rule checks and negative controls on the wording (`JUDGE=litellm` adds an LLM judge) |
+| `make promptfoo` | second evaluator on promptfoo, with its own JavaScript graders (first use installs about 650 MB; `JUDGE=1` grades a live model) |
 | `make web-test` | 14 Playwright browser tests for the console, against a throwaway API |
 | `make report-live` | the same report with the live Bedrock brain on A1 to A4; says INCONCLUSIVE if the model never answers |
 | `make report` | measure success criteria A1 to A6 and print one table (see `agent/tools/report.py`) |

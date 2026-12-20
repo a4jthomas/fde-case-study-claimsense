@@ -1,4 +1,8 @@
-# The narrative evaluator
+# The evaluators
+
+There are two evaluators of the wording, built independently so that they can disagree: the **Python evaluator** (`claimsense_agent evaluate`, described first) and a **promptfoo grader** ([below](#the-second-evaluator-a-promptfoo-grader)).
+
+## The Python evaluator
 
 The golden gate (`claimsense_agent eval`) grades what the pipeline **decided**: category, verdict, queue, payable amount. It never reads the words. The evaluator (`claimsense_agent evaluate`) grades the words: the **recommendation** the coverage agent releases and, with a live brain, the **narrative** summary of the claim. Both are text a person will read before they decide, so both can mislead.
 
@@ -57,6 +61,31 @@ The offline templates pass everything. Run against `gpt-4o-mini` through the Lit
 The golden gate passes these same runs, because it checks verdicts and queues, not wording. This is the gap the evaluator closes. The likely fix is a sentence in the draft prompt that keeps the recommendation framing; it has not been made, so the live result above stands as the baseline. Judge means over the 32 cases were faithfulness 4.75, clarity 4.94, neutrality 4.91, usefulness 4.62, with 31 of 32 passing.
 
 An early version of the judge was given only the verdict and the payable amount, so it marked correct deductibles and repair costs as inaccurate and scored 20 of 32. Giving it the claim figures and the claim text fixed that. If you build another judge, give it everything the writer saw.
+
+## The second evaluator: a promptfoo grader
+
+`evals/promptfoo/` grades the same wording with [promptfoo](https://www.promptfoo.dev) (pinned to 0.128.0 by a lockfile). It is a second opinion, not a copy:
+
+- **Separate graders in another language.** The rule graders are in `graders.js` and were written from the spec above. They never import the Python evaluator, and the provider hands them raw figures and claim text, so everything derived (what amounts are allowed, which coverage is in force) is worked out again in JavaScript. If the two evaluators disagree on a case, one of them has a bug or a blind spot.
+- **Native promptfoo.** `provider.py` runs the pipeline for one golden case; `gen_tests.py` builds the 32 tests with their assertions; `promptfooconfig*.yaml` are ordinary promptfoo configs, so `npx promptfoo view` shows the results in its own report UI.
+- **Nine rule graders:** the Python evaluator's eight, plus `decision_matches_golden` (the verdict, queue and payable against the label, the same fields the golden gate checks). Same hard and soft split.
+- **Negative controls.** The same 12 bad outputs, each of which must be flagged by the grader named for it, plus a clean baseline that must pass. `gate.py` fails if any is missed.
+- **Model-graded rubrics** (`--judge`): faithfulness, neutrality and usefulness through promptfoo's `llm-rubric`, each case passing or failing per rubric. The grader model is set in `promptfooconfig.judge.yaml` (by default your LiteLLM proxy from `.env`). Each rubric must pass on at least 90% of cases.
+
+```powershell
+python evals/promptfoo/gate.py --install     # first run: npm ci from the lockfile (about 650 MB, a minute), then grade offline
+python evals/promptfoo/gate.py               # offline, about 10 seconds
+python evals/promptfoo/gate.py --judge       # the live litellm brain and the model-graded rubrics (sends text to the provider)
+cd evals/promptfoo; npm test                 # unit tests of the JavaScript graders alone (no promptfoo needed)
+```
+
+`make promptfoo` and `run-all.ps1 -WithPromptfoo` do the same; CI runs the offline form as its own job. Exit codes: `0` pass, `1` fail, `2` could not run (promptfoo missing, or the judge model unreachable), `6` the audit log could not be written. Each run is one audit record (`operation: run_promptfoo_evaluation`).
+
+Gate: zero failures from the six hard graders; at least 95% of the three soft graders; all 12 controls flagged by the right grader with a clean baseline; and with `--judge`, each rubric at 90% or better.
+
+**Privacy and safety of the tool itself.** promptfoo's telemetry, update check and result sharing are switched off, and its state is kept in `evals/promptfoo/.promptfoo/`. Nothing leaves the machine unless you pass `--judge`, which sends the claim text, the model's output and the computed facts to the provider in the config. It is a development dependency only: nothing in the API, the console or the images uses it. It is large (574 packages), which is why it is opt-in on a laptop; the lockfile pins every one of them.
+
+**What the two evaluators found together.** Run on the live `gpt-4o-mini` output ([the Python record](../evidence/12-narrative-evaluation.txt), [the promptfoo record](../evidence/13-promptfoo-grader-live.txt)), both flag the same 10 cases: 9 denials reworded as "Coverage is denied" and adv-11 called "not covered" although covered. Two independent implementations agreeing is the evidence that these are findings about the model's wording and not an artifact of one checker. The model-graded rubrics add little beyond that on this data (94%, 91% and 94% pass; the lows are mostly the same cases). Building the rubrics also showed how easily a judge is misled by its inputs: with a usefulness rubric that did not say denials need no amount, it failed 12 of 32 denials, and without the incident type it called a correct "incident type not mapped" statement unfaithful. Both are fixed in `gen_tests.py` and `common.py`.
 
 ## Audit
 

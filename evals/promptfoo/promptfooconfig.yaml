@@ -1,0 +1,15 @@
+# The promptfoo grader, offline: runs the 32 golden cases through the pipeline (mock brain) and grades the wording
+# with the rule graders in graders.js. No model and no key needed. For a live model, see promptfooconfig.judge.yaml.
+# Run: npm run eval   (or: python gate.py)
+description: ClaimSense wording grader (promptfoo, rules only)
+prompts:
+  - "{{case_id}}"
+providers:
+  - id: file://provider.py
+    label: claimsense-pipeline
+    config:
+      brain: mock
+tests:
+  - path: file://gen_tests.py:generate_tests
+    config:
+      judge: false

@@ -1,0 +1,12 @@
+# Negative controls: deliberately bad outputs that the graders in graders.js must flag, plus one clean baseline that must
+# pass. A failing test here is EXPECTED; gate.py checks that the grader named in each test's `must_flag` var is the one that failed.
+description: ClaimSense wording grader (promptfoo, negative controls)
+prompts:
+  - "{{control}}"
+providers:
+  - id: file://controls_provider.py
+    label: negative-controls
+tests:
+  - path: file://gen_tests.py:generate_tests
+    config:
+      controls: true

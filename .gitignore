@@ -30,3 +30,9 @@ audit/
 deploy/aws/.env
 deploy/aws/agent-keys.env
 deploy/aws/iam/*.rendered.json
+
+# promptfoo grader (evals/promptfoo): installed packages, its local state and its result files
+evals/promptfoo/node_modules/
+evals/promptfoo/.promptfoo/
+evals/promptfoo/out/
+evals/promptfoo/out-*.json

@@ -1,5 +1,5 @@
 # Every push and pull request must keep the success criteria (A1 to A6) true.
-# The `images` job needs both test jobs, so a failing evaluation gate stops it: nothing is pushed.
+# The `images` job needs all three test jobs, so a failing evaluation gate stops it: nothing is pushed.
 # Images are pushed to ghcr.io only on a push to main; pull requests build and smoke-test them without pushing.
 # Offline and deterministic: mock brain, no AWS, no secrets. The live Bedrock check is deliberately NOT here
 # (it needs credentials and costs money); run `make brain-check` by hand.
@@ -94,10 +94,35 @@ jobs:
           path: platform/web/test-results/
           retention-days: 7
 
+  promptfoo:
+    name: Promptfoo grader (second evaluator, offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24   # promptfoo 0.128.0 needs Node 22.22.2, 24.15 or newer
+          cache: npm
+          cache-dependency-path: evals/promptfoo/package-lock.json
+
+      - name: Install promptfoo (pinned, from the lockfile)
+        run: npm ci --no-audit --no-fund
+        working-directory: evals/promptfoo
+
+      - name: Grader unit tests (JavaScript)
+        run: npm test
+        working-directory: evals/promptfoo
+
+      - name: Grade the 32 golden cases and the 12 negative controls
+        run: python evals/promptfoo/gate.py
+
   images:
     name: Images (build, start the stack, push to ghcr.io)
-    # A failing golden gate, unit test or browser test fails its job, and `needs` then skips this one.
-    needs: [python, console]
+    # A failing golden gate, evaluator, unit test or browser test fails its job, and `needs` then skips this one.
+    needs: [python, console, promptfoo]
     runs-on: ubuntu-latest
     permissions:
       contents: read

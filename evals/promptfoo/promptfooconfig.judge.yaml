@@ -1,0 +1,25 @@
+# The promptfoo grader on a live model's wording, with model-graded rubrics (faithfulness, neutrality, usefulness) on top of
+# the rule graders. Sends the claim text, the model's output and the computed facts to the model provider below.
+# Needs the LiteLLM settings in the repo's .env (CLAIMSENSE_LITELLM_MODEL, and the proxy URL and key if you use one).
+# Run: npm run eval:judge
+description: ClaimSense wording grader (promptfoo, live model and LLM judge)
+prompts:
+  - "{{case_id}}"
+providers:
+  - id: file://provider.py
+    label: claimsense-pipeline-litellm
+    config:
+      brain: litellm
+defaultTest:
+  options:
+    provider:
+      # The grader model. This points at the LiteLLM proxy from .env; change apiBaseUrl and the model to use another provider.
+      id: openai:chat:gpt-4o-mini
+      config:
+        apiBaseUrl: http://localhost:4000/v1
+        apiKeyEnvar: CLAIMSENSE_LITELLM_API_KEY
+        temperature: 0
+tests:
+  - path: file://gen_tests.py:generate_tests
+    config:
+      judge: true

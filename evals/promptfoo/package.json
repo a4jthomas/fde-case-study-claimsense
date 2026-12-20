@@ -1,0 +1,13 @@
+{
+  "name": "claimsense-promptfoo-eval",
+  "private": true,
+  "description": "A second, independent grader for ClaimSense wording, built on promptfoo. Not part of the web console.",
+  "scripts": {
+    "test": "node --test graders.test.js",
+    "eval": "promptfoo eval -c promptfooconfig.yaml --no-cache --no-share",
+    "eval:judge": "promptfoo eval -c promptfooconfig.judge.yaml --no-cache --no-share --env-file ../../.env"
+  },
+  "devDependencies": {
+    "promptfoo": "0.128.0"
+  }
+}
