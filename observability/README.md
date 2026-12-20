@@ -12,7 +12,7 @@ ClaimSense exposes metrics in the Prometheus format and ships a Grafana dashboar
 - **Agent metrics** come from the agent audit log, because the agent runs as short commands and as an MCP server, so there is nothing long-lived to scrape. A small exporter reads the log and serves it. The hash-chain check of that log is exported too.
 - **No claim data leaves in a metric.** No claim id, user or host name, key, address or free text. Label values come from small fixed sets. A test checks this.
 
-> **Status.** The metrics endpoints, the exporter, the dashboard JSON, the rules and the setup script are unit tested, and the endpoints were checked against a running API. The Prometheus and Grafana containers have **not** been started yet on any machine, so the dashboard has not been seen rendering. See [Limits](#limits).
+> **Status.** Started and checked on 2026-12-20 with Docker Desktop on Windows: Prometheus scrapes the API and the exporter (all targets up), all 14 rules and alerts load, Grafana provisions the datasource and the dashboard without errors, and 49 of the 50 dashboard queries return data against real runs (the other is "Human decisions", empty until a person records one). **Not checked:** how the dashboard looks in a browser (no one has logged in to Grafana and viewed it), and the alerts have never fired. See [Limits](#limits).
 
 ## Start it
 
@@ -148,7 +148,7 @@ Agent exporter (`:9108/metrics`):
 
 ## Limits
 
-- **Not yet run end to end.** The Prometheus and Grafana images are pinned (`prom/prometheus:v3.5.0`, `grafana/grafana:11.6.0`) but have not been started here, so the dashboard's appearance and the PromQL against a real Prometheus are untested. What is tested: every panel and rule only uses metrics and labels the code exports, the committed dashboard matches its builder, brackets balance, and the endpoints return correct data.
+- **Not seen rendering, alerts never fired.** The images are pinned (`prom/prometheus:v3.5.0`, `grafana/grafana:11.6.0`) and were run, and every query returns data, but panel layout, colours and thresholds have not been looked at in a browser, and no alert has been triggered. Also tested without Docker: every panel and rule only uses metrics and labels the code exports, the committed dashboard matches its builder, and the endpoints return correct data.
 - **Agent metrics need the audit log on the same host.** The exporter reads `./audit`. An agent running elsewhere is invisible to it unless that log is copied or mounted.
 - **Counts follow the log.** The exporter rebuilds its totals from the audit log, so deleting or rotating the log resets them.
 - **No alert delivery** (no Alertmanager) and no log or trace viewer. Per-run step timings are in the dashboard as histograms and in each audit record; a full trace viewer would need OpenTelemetry.

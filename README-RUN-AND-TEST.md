@@ -468,7 +468,7 @@ python -m claimsense_agent metrics-exporter --once
 cd ..
 ```
 
-Pass: lines such as `claimsense_agent_operations_total{operation="record_triage_result",status="ok",source="cli"} 100` and `claimsense_agent_audit_chain_valid 1`. The metrics hold counts and timings only, never claim data. The metrics, exporter, dashboard JSON, rules and setup script are covered by the unit tests in steps 1 and 2. The Prometheus and Grafana containers themselves have not been started yet, so the first run may need small fixes; the troubleshooting table in the guide covers the likely ones.
+Pass: lines such as `claimsense_agent_operations_total{operation="record_triage_result",status="ok",source="cli"} 100` and `claimsense_agent_audit_chain_valid 1`. The metrics hold counts and timings only, never claim data. The metrics, exporter, dashboard JSON, rules and setup script are covered by the unit tests in steps 1 and 2. The containers were started and queried on 2026-12-20 (targets up, rules loaded, dashboard provisioned, 49 of 50 queries returning data); how the dashboard looks in a browser has not been checked, so tell us if a panel is wrong. The troubleshooting table in the guide covers the likely problems.
 
 ---
 
