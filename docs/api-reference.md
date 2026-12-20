@@ -13,6 +13,7 @@ A key is a seat with a role. The key carries the adjuster it acts for:
 | `adjuster` | only claims where `assigned_adjuster` is them, plus the documents and policies of those claims |
 | `lead` | everything |
 | `agent` | the triage agent, acting for one adjuster: the same scope as that adjuster. |
+| `observer` | a monitoring system (Prometheus). It may read `GET /metrics` and `GET /me` and **nothing else**: every claim, policy, result and decision route answers `403 ROLE_NOT_ALLOWED`, and it cannot write. |
 
 Separation of duties, enforced by the API (`403 ROLE_NOT_ALLOWED`):
 
@@ -31,6 +32,7 @@ Scope is enforced in the API, not by the model.
 |---|---|---|
 | `GET /health` | none | `{status, claims, policies}` |
 | `GET /me` | yes | `{adjuster, role}` |
+| `GET /metrics` | yes, `lead` or `observer` only | Prometheus text: request counts by action, method and status, latency histograms, allow/deny counts by role, 401 counts, triage-write outcomes and a few state gauges. Counts and timings only; no claim id, name, key or address. Other roles get `403 ROLE_NOT_ALLOWED`. See [observability/README.md](../observability/README.md) |
 | `GET /claims[?status=&adjuster=]` | yes | `{claims[], count}`, scoped to the caller |
 | `GET /claims/{claim_id}` | yes | one claim, including its `version` |
 | `GET /claims/{claim_id}/documents` | yes | `{documents[]}` |
@@ -99,9 +101,9 @@ Every call appends exactly one JSON line to `platform/api/audit.jsonl`, whether 
 | `ts` | UTC time, to the millisecond |
 | `request_id` | the id returned to the caller in the `X-Request-Id` response header, so a caller can quote it and find the exact line |
 | `user` | who the key belongs to (`adjuster` is the same value, kept for older readers); `null` when there was no valid key |
-| `role` | `adjuster`, `lead`, `agent`, or `null` |
+| `role` | `adjuster`, `lead`, `agent`, `observer`, or `null` |
 | `credential` | `valid`, `invalid` or `missing`. The key itself is never logged |
-| `action` | what was attempted, e.g. `claim.read`, `claim.documents.read`, `claims.list`, `policy.read`, `triage_result.write`, `decision.write`; `unrouted.<method>` for a route that does not exist |
+| `action` | what was attempted, e.g. `claim.read`, `claim.documents.read`, `claims.list`, `metrics.read`, `policy.read`, `triage_result.write`, `decision.write`; `unrouted.<method>` for a route that does not exist |
 | `resource` | what it was attempted on, e.g. `claim:CLM-2024-1800`, `policy:POL-TXA-88000`, `claims:*` |
 | `method`, `path`, `status` | the request and the HTTP status |
 | `decision` | `allow` below 400, `deny` otherwise |

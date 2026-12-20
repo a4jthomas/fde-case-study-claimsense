@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help observe observe-down dashboard agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -27,6 +27,17 @@ eval: ## the full golden gate (175 cases: 20 real, generated, adversarial incl. 
 
 evaluate: ## score the wording of every recommendation: rule checks + negative controls (JUDGE=litellm adds the LLM judge)
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent evaluate --mock --suite golden $(if $(JUDGE),--judge $(JUDGE),)
+
+observe: ## start Prometheus + Grafana (needs Docker and `docker compose up -d --build` first; one-time setup included)
+	$(PY) observability/setup.py
+	docker compose --profile observability up -d --build
+	@echo "Grafana http://localhost:3300 (user admin, password in observability/secrets/grafana/admin-password); Prometheus http://localhost:9090"
+
+observe-down: ## stop Prometheus, Grafana and the agent exporter (keeps their data volumes)
+	docker compose --profile observability stop prometheus grafana agent-exporter
+
+dashboard: ## rebuild observability/grafana/dashboards/claimsense.json from build_dashboard.py
+	$(PY) observability/build_dashboard.py
 
 promptfoo: ## the second evaluator, built on promptfoo (first use installs about 650 MB; JUDGE=1 grades a live model)
 	cd evals/promptfoo && $(PY) gate.py --install $(if $(JUDGE),--judge,)

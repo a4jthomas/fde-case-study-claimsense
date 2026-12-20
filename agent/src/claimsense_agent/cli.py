@@ -1,4 +1,4 @@
-"""Command line: ``claimsense-agent run|list|eval|evaluate|audit``. Every run, list, eval and evaluate is written to the audit log."""
+"""Command line: ``claimsense-agent run|list|eval|evaluate|audit``. Every run, list, eval and evaluate is written to the audit log. ``metrics-exporter`` serves that log as Prometheus metrics."""
 from __future__ import annotations
 
 import argparse
@@ -51,12 +51,20 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("--file", help="audit log path (default: CLAIMSENSE_AUDIT_LOG or audit/agent-audit.jsonl)")
     au.add_argument("-n", type=int, default=10, help="records to show for tail")
 
+    mx = sub.add_parser("metrics-exporter", help="serve the audit log as Prometheus metrics (counts and timings only; no claim data)")
+    mx.add_argument("--audit-file", help="audit log path (default: CLAIMSENSE_AUDIT_LOG or audit/agent-audit.jsonl)")
+    mx.add_argument("--host", default="127.0.0.1", help="bind address (the endpoint has no authentication: keep it private)")
+    mx.add_argument("--port", type=int, default=9108)
+    mx.add_argument("--once", action="store_true", help="print the metrics once and exit")
+
     a = p.parse_args(argv)
     if a.cmd == "run" and a.write and not a.api:
         p.error("--write records the result through the REST API, so it needs --api")
 
     if a.cmd == "audit":
         return _audit_command(a)
+    if a.cmd == "metrics-exporter":
+        return _exporter_command(a)
 
     log = audit.AuditLog()
     t0 = time.perf_counter()
@@ -178,6 +186,21 @@ def _evaluate_command(a, brain, op: str, record) -> int:
 
 def audit_write_ok():
     return WRITE_OK
+
+
+def _exporter_command(a) -> int:
+    from . import metrics_exporter
+
+    if a.once:
+        print(metrics_exporter.AuditMetrics(a.audit_file).render(), end="")
+        return 0
+    srv = metrics_exporter.serve(a.audit_file, a.host, a.port)
+    print(f"agent metrics on http://{a.host}:{srv.server_address[1]}/metrics  (audit log: {srv.audit_metrics.path})", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 def _audit_command(a) -> int:

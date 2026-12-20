@@ -9,6 +9,7 @@ The project overview is in [README.md](README.md). This page is only about runni
 - [Part A. Set up a new laptop](#part-a-set-up-a-new-laptop) (install tools, get the code)
 - [Part B. One command: test everything and launch the console](#part-b-one-command-test-everything-and-launch-the-console)
 - [Part 1. Run the tests manually](#part-1-run-the-tests-manually) and [Part 2. Launch the console manually](#part-2-launch-the-console-manually)
+- [Part 4. Optional: watch it with metrics and a Grafana dashboard](#part-4-optional-watch-it-with-metrics-and-a-grafana-dashboard)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -151,7 +152,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 245 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 276 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -161,7 +162,7 @@ python -m unittest discover -s tests
 cd ../..
 ```
 
-Pass: `Ran 55 tests` and `OK`. Takes about 20 seconds. These include the access-control tests: every route and every HTTP method refuses a missing or wrong key, and every call, granted or refused, leaves one audit line with user, action and resource.
+Pass: `Ran 72 tests` and `OK`. Takes about 20 seconds. These include the access-control tests: every route and every HTTP method refuses a missing or wrong key, and every call, granted or refused, leaves one audit line with user, action and resource.
 
 ### 3. The two-user access test (the trust boundary)
 
@@ -225,8 +226,8 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 245 tests OK (16 skipped without the SDK) |
-| 2 | API tests | 55 tests OK |
+| 1 | Agent tests | 276 tests OK (16 skipped without the SDK) |
+| 2 | API tests | 72 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
 | 5 | Narrative evaluator | `EVALUATOR: PASS`, 12 of 12 negative controls caught |
@@ -435,6 +436,39 @@ python evals/promptfoo/gate.py --judge
 ```
 
 Pass: `hard-grader failures: 0` and `PROMPTFOO GRADER: PASS` (verified with `gpt-4o-mini`; the rubrics passed at 91%, 100% and 97%, and the model-graded part is the noisiest: [evidence/13-promptfoo-grader-live.txt](evidence/13-promptfoo-grader-live.txt)). Before the prompt change it reached the same 10 hard failures as the Python evaluator through its own JavaScript graders ([the earlier record](evidence/13-promptfoo-grader-live-before-prompt-fix.txt)).
+
+---
+
+## Part 4. Optional: watch it with metrics and a Grafana dashboard
+
+The API serves Prometheus metrics and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, who is being refused, what the agent is doing, safety signals, token use and the quality gates, and Prometheus holds alert rules. It needs Docker and is opt-in. Full guide, metric list and alert table: [observability/README.md](observability/README.md).
+
+**Start it** (from the repository root; the first command starts the stack if it is not running):
+
+```powershell
+docker compose up -d --build
+python observability/setup.py
+docker compose --profile observability up -d
+```
+
+`setup.py` creates a read-only `observer` API key for Prometheus and a random Grafana password under `observability/secrets/` (git-ignored; it prints neither) and restarts the API so it knows the key. Then open Grafana at <http://localhost:3300>, user `admin`, and read the password with:
+
+```powershell
+Get-Content observability\secrets\grafana\admin-password
+```
+
+The dashboard is **ClaimSense: operations**. Prometheus is at <http://localhost:9090> (Alerts tab). `make observe` and `make observe-down` do the same things.
+
+**Look at the raw metrics without Docker:**
+
+```powershell
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent metrics-exporter --once
+cd ..
+```
+
+Pass: lines such as `claimsense_agent_operations_total{operation="record_triage_result",status="ok",source="cli"} 100` and `claimsense_agent_audit_chain_valid 1`. The metrics hold counts and timings only, never claim data. The metrics, exporter, dashboard JSON, rules and setup script are covered by the unit tests in steps 1 and 2. The Prometheus and Grafana containers themselves have not been started yet, so the first run may need small fixes; the troubleshooting table in the guide covers the likely ones.
 
 ---
 

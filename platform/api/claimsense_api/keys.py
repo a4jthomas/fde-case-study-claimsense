@@ -19,7 +19,8 @@ DEFAULT_KEYS_PATH = Path(__file__).resolve().parents[1] / "keys.json"
 # lead:     a person, sees all claims, may record a decision.
 # agent:    the triage agent acting for one adjuster (same scope as that adjuster). May read and
 #           write triage results. May NOT record a decision. People may not write triage results.
-ROLES = {"adjuster", "lead", "agent"}
+# observer: a monitoring system (Prometheus). May read /metrics and /me only: no claim, policy, result or decision.
+ROLES = {"adjuster", "lead", "agent", "observer"}
 
 
 def hash_key(key: str) -> str:

@@ -9,7 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 175 cases (20 real, generated boundary/evidence cases, adversarial incl. poisoned documents)
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # all unit tests: 245 agent + 55 API
+make test    # all unit tests: 276 agent + 72 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
@@ -23,6 +23,8 @@ Nothing above needs a database, an API key, an AWS account or the internet. Pyth
 **Evaluators:** besides the golden gate (which checks decisions), two independent evaluators score the *wording* of every recommendation and model summary: one in Python (`make evaluate`) and a second built on promptfoo with its own JavaScript graders (`make promptfoo`). Each has rule checks, negative controls and an optional LLM judge; details in [docs/evaluator.md](docs/evaluator.md).
 
 **MCP server:** the project's functions (list and read claims, triage, run the golden gate) are available to MCP clients such as Claude Code and Claude Desktop. Config: [.mcp.json](.mcp.json); tools and setup: [docs/mcp-server.md](docs/mcp-server.md).
+
+**Observability:** the API serves Prometheus metrics (`GET /api/v1/metrics`, read-only `observer` key) and the agent audit log is exported too; a Grafana dashboard shows service health, proposed SLOs, access control, agent execution, safety signals, token use and the quality gates, with alert rules. `make observe`. See [observability/README.md](observability/README.md).
 
 **Audit log:** every agent operation (CLI and MCP) is recorded with who engaged, the triage result, the steps, the time and the token usage, in a tamper-evident file. See [docs/audit-log.md](docs/audit-log.md).
 
@@ -60,6 +62,7 @@ platform/
   api/        claimsense_api: REST API, key auth, per-adjuster scope, audit log, one idempotent write (triage result)
   web/        Next.js adjuster console (platform/web): claims queue, claim detail, human decision. Calls the API; never touches data directly
 agent/        claimsense_agent: pipeline, guardrails, brains (mock, Bedrock, OpenAI, LiteLLM), golden gate, narrative evaluator, audit log, MCP server, tests
+observability/ Prometheus config and alert rules, Grafana dashboard (generated), one-time setup script (opt-in compose profile)
 evals/        promptfoo/: the second evaluator, a promptfoo grader with its own JavaScript graders (opt-in install)
 deploy/aws/   production compose file, HTTPS front door, IAM policies and the AWS runbook (not yet run on AWS)
 labs/         rbac_demo.py (the two-adjuster 200/403 proof), two_user_access_test.py (the same, recorded in full)
@@ -110,5 +113,6 @@ The whole stack starts with one command: `docker compose up --build` (console on
 - **Built, not verified live:** a Bedrock brain (`--brain bedrock`, see [docs/pipeline-and-rules.md](docs/pipeline-and-rules.md)). It is unit-tested against a fake client; the available AWS login has no `bedrock:InvokeModel` permission, so no real call has been made.
 - **Built and tested:** the Next.js adjuster console in `platform/web` (`make web`, see its README), with 14 Playwright browser tests against a real, throwaway API.
 - **Built, not run on AWS:** the AWS deployment files in [deploy/aws/](deploy/aws/README.md) (compose, Caddy HTTPS, IAM policy, runbook). Their compose file and scripts were only checked locally; the available AWS identity cannot create servers or roles.
+- **Built and unit tested, not yet run end to end:** the observability stack in [observability/](observability/README.md): the API and exporter metrics were checked against a running API and a real audit log, but the Prometheus and Grafana containers have not been started, so the dashboard has not been seen rendering. SLO targets are proposals. There is no alert delivery and no rollback feature.
 - **Not built:** Slack integrations and notebooks.
 - **The golden set is larger now but still self-labeled:** 175 cases. The 20 real and 12 original adversarial cases were labeled by hand; the other 143 are generated and labeled by an independent re-implementation of the written rules (`oracle()` in `agent/tools/golden_build.py`), not by running the pipeline. It proves the rules are applied as written, not that the rules are right. The charter's success criteria need real client-labeled cases before they mean anything.

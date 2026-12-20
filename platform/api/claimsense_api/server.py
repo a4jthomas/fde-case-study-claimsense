@@ -1,6 +1,7 @@
 """The ClaimSense REST API (standard library only).
 
     GET /api/v1/health                        no auth
+    GET /api/v1/metrics                       Prometheus text; a lead or observer key only (counts and timings, no claim data)
     GET /api/v1/me
     GET /api/v1/claims[?status=&adjuster=]
     GET /api/v1/claims/{claim_id}
@@ -15,6 +16,7 @@ is the only role that may write a triage result and the only one that may NOT re
 except /health needs a valid key, for every method: no key or a wrong key is 401 before anything else is decided.
 Every request, granted or refused, is appended to an audit log: who (user, role, credential state), what (action),
 on what (resource), the outcome and the reason, plus a request id that is also returned in the X-Request-Id header.
+Role ``observer`` is for a monitoring system: it may read /metrics and /me and nothing else.
 Same request with two identities gives one 200 and one 403, which is the RBAC proof. Every other write method returns 405.
 
 The write needs ``Idempotency-Key`` and ``If-Match: <claim.version>`` headers. See
@@ -27,6 +29,7 @@ import json
 import re
 import sys
 import threading
+import time
 import traceback
 import uuid
 from datetime import datetime, timezone
@@ -36,6 +39,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .keys import DEFAULT_KEYS_PATH, hash_key, load_keys
+from .metrics import CONTENT_TYPE, ApiMetrics
 from .store import Store, WriteError
 from .triage_result import validate
 
@@ -58,6 +62,8 @@ def classify(method: str, raw_path: str) -> tuple[str, str]:
     verb = _VERBS.get((method or "").upper(), (method or "unknown").lower())
     if path == f"{PREFIX}/health":
         noun, resource = "health", "service:health"
+    elif path == f"{PREFIX}/metrics":
+        noun, resource = "metrics", "service:metrics"
     elif path == f"{PREFIX}/me":
         noun, resource = "identity", "identity:self"
     elif path == f"{PREFIX}/claims":
@@ -85,6 +91,7 @@ class ApiServer(ThreadingHTTPServer):
     def __init__(self, addr, store: Store, keys: dict[str, dict[str, str]], audit_path: Path | None):
         super().__init__(addr, Handler)
         self.store, self.keys, self.audit_path = store, keys, audit_path
+        self.metrics = ApiMetrics(self)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,10 +103,12 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- helpers ---------------------------------------------------------
     _audited = False
+    _measured = False
     _rid = ""
+    _t0 = 0.0
 
     def parse_request(self) -> bool:
-        self._rid, self._audited = uuid.uuid4().hex, False
+        self._rid, self._audited, self._measured, self._t0 = uuid.uuid4().hex, False, False, time.perf_counter()
         return super().parse_request()
 
     def _presented_key(self) -> str | None:
@@ -152,16 +161,31 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    def _send_text(self, status: int, text: str, who: str | None = None) -> None:
+        data = text.encode()
+        self._audit(status, who)
+        self.send_response(status)
+        self.send_header("Content-Type", CONTENT_TYPE)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Request-Id", self._rid)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
     def _error(self, status: int, code: str, message: str, who: str | None, retryable: bool = False) -> None:
         self._send(status, {"status": status, "code": code, "message": message, "retryable": retryable}, who)
 
     def _audit(self, status: int, who: str | None, body: Any = None) -> None:
         """One line per call, granted or refused: who, what, on which resource, the outcome and why."""
-        if not self.server.audit_path or self._audited:
-            return
         method = getattr(self, "command", None) or "?"
         path = getattr(self, "path", None) or ""
         action, resource = classify(method, path)
+        if not self._measured:
+            self._measured = True
+            self.server.metrics.observe_request(
+                action, method, status, time.perf_counter() - self._t0, (self._principal() or {}).get("role"), self._credential_state())
+        if not self.server.audit_path or self._audited:
+            return
         reason = None
         if status >= 400 and isinstance(body, dict):
             head = body.get("code") or body.get("error")
@@ -207,6 +231,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == f"{PREFIX}/me":
             return self._send(200, {"adjuster": who, "role": p["role"]}, who)
+
+        if path == f"{PREFIX}/metrics":
+            if p["role"] not in ("lead", "observer"):
+                return self._error(403, "ROLE_NOT_ALLOWED", "only a lead or an observer key may read metrics", who)
+            return self._send_text(200, self.server.metrics.render(), who)
+
+        if p["role"] == "observer":
+            return self._error(403, "ROLE_NOT_ALLOWED", "an observer key may read metrics only", who)
 
         if path == f"{PREFIX}/claims":
             rows = [c for c in st.claims.values() if self._can_see(p, c)]
@@ -316,7 +348,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = self.server.store.write_triage_result(claim["claim_id"], key, body, int(if_match))
         except WriteError as e:
+            self.server.metrics.write_outcome(e.code)
             return self._error(e.status, e.code, e.message, who, e.retryable)
+        self.server.metrics.write_outcome("replayed" if result.get("replayed") else "created")
         return self._send(200, result, who)
 
     def _put_decision(self, claim_id: str) -> None:
@@ -327,6 +361,8 @@ class Handler(BaseHTTPRequestHandler):
         who = p["adjuster"]
         if p["role"] == "agent":
             return self._error(403, "ROLE_NOT_ALLOWED", "an agent key cannot record a decision; only a person can", who)
+        if p["role"] not in ("adjuster", "lead"):
+            return self._error(403, "ROLE_NOT_ALLOWED", "only an adjuster or a lead may record a decision", who)
         claim = self.server.store.claims.get(claim_id)
         if claim is None:
             return self._send(404, {"error": "claim not found"}, who)

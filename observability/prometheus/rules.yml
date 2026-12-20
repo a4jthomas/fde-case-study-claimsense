@@ -1,0 +1,95 @@
+# Recording rules and alerts for ClaimSense.
+#
+# The SLO targets below are PROPOSALS, not agreed with the client. Change them here and in
+# observability/build_dashboard.py (the SLO constants at the top), then re-run that script.
+# There is no Alertmanager in this stack: alerts show in Prometheus (Alerts tab) and in Grafana.
+# "Errors" for the API means 5xx. A 401, 403, 404 or 409 is the API working as designed.
+groups:
+  - name: claimsense-recording
+    rules:
+      - record: claimsense:api_requests:rate5m
+        expr: sum(rate(claimsense_api_http_requests_total{action!="metrics.read"}[5m]))
+      - record: claimsense:api_errors:ratio5m
+        expr: |
+          (sum(rate(claimsense_api_http_requests_total{action!="metrics.read",status=~"5.."}[5m])) or vector(0))
+          / sum(rate(claimsense_api_http_requests_total{action!="metrics.read"}[5m]))
+      - record: claimsense:api_latency_seconds:p95_5m
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(claimsense_api_request_duration_seconds_bucket{action!="metrics.read"}[5m])))
+      - record: claimsense:api_fast_requests:ratio5m
+        expr: |
+          sum(rate(claimsense_api_request_duration_seconds_bucket{action!="metrics.read",le="0.5"}[5m]))
+          / sum(rate(claimsense_api_request_duration_seconds_bucket{action!="metrics.read",le="+Inf"}[5m]))
+
+  - name: claimsense-alerts
+    rules:
+      - alert: ClaimSenseApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The ClaimSense API is not answering Prometheus
+          description: up{job="api"} has been 0 for 2 minutes. If the API is running, the observer key may be wrong or revoked (a 401 or 403 also shows as down).
+      - alert: ClaimSenseApiHighErrorRate
+        expr: claimsense:api_errors:ratio5m > 0.05
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 5% of API requests are failing with 5xx
+          description: The 5xx ratio has been above 5% for 10 minutes. Check the API log and /data on the server.
+      - alert: ClaimSenseApiSlow
+        expr: claimsense:api_latency_seconds:p95_5m > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: API p95 latency is above 1 second
+          description: 95% of requests should finish well inside the 500 ms objective.
+      - alert: ClaimSenseAuthFailureSpike
+        expr: increase(claimsense_api_auth_failures_total[10m]) > 20
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: Many 401 responses in 10 minutes
+          description: A key may be wrong or revoked, or someone is guessing keys. The API audit log names each attempt.
+      - alert: ClaimSenseAgentExporterDown
+        expr: up{job="agent"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: The agent metrics exporter is not answering
+          description: Agent panels and the audit-chain alert are blind until it is back.
+      - alert: ClaimSenseAuditChainBroken
+        expr: claimsense_agent_audit_chain_valid == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The agent audit log failed its hash-chain check
+          description: A record was edited, removed or reordered. Run `python -m claimsense_agent audit verify` to see the line.
+      - alert: ClaimSenseGoldenGateFailing
+        expr: claimsense_agent_eval_last_pass{operation="run_golden_eval"} == 0
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: The latest golden-gate run failed
+          description: The gate needs 90% overall and zero adversarial failures. Do not trust recommendations until it passes.
+      - alert: ClaimSenseEvaluatorFailing
+        expr: claimsense_agent_eval_last_pass{operation=~"run_narrative_evaluation|run_promptfoo_evaluation"} == 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: The latest wording evaluation failed ({{ $labels.operation }})
+          description: The recommendation or summary wording failed a hard check.
+      - alert: ClaimSenseAgentOperationErrors
+        expr: increase(claimsense_agent_operations_total{status!~"ok|denied"}[1h]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: Agent operations ended in error in the last hour
+          description: See `python -m claimsense_agent audit tail` for the failing records.
+      - alert: ClaimSenseGuardrailBlocked
+        expr: increase(claimsense_agent_triage_flags_total{flag="guardrail_blocked"}[1h]) > 0
+        for: 0m
+        labels: {severity: info}
+        annotations:
+          summary: The output guardrail withheld a statement in the last hour
+          description: The claim was routed to a person. This is the safety net working; a run of them usually means a model wording problem.

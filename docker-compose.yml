@@ -29,5 +29,63 @@ services:
       - "127.0.0.1:3100:3100"
     restart: unless-stopped
 
+  # ---- Observability (optional): docker compose --profile observability up -d ----------------------------
+  # One-time first: python observability/setup.py   (creates the observer key and the Grafana password; see observability/README.md)
+  #   Grafana     http://localhost:3300   user admin, password in observability/secrets/grafana/admin-password
+  #   Prometheus  http://localhost:9090   (alerts and rules)
+  # Both are published on 127.0.0.1 only. The agent exporter is reachable inside the compose network only.
+  agent-exporter:
+    profiles: ["observability"]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: claimsense-api
+    command: ["python", "-m", "claimsense_agent", "metrics-exporter", "--host", "0.0.0.0", "--port", "9108", "--audit-file", "/audit/agent-audit.jsonl"]
+    volumes:
+      - ./audit:/audit:ro
+    restart: unless-stopped
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - ./observability/secrets/prometheus:/run/secrets:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+      - agent-exporter
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/claimsense.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./observability/secrets/grafana:/run/secrets:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3300:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   claimsense-data:
+  prometheus-data:
+  grafana-data:
