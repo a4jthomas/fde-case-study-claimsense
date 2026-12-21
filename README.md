@@ -16,6 +16,8 @@ make two-user # the same, recorded in full: both requests, both responses, the a
 
 Nothing above needs a database, an API key, an AWS account or the internet. Python 3.10+ and the standard library only.
 
+**Client handover pack:** [docs/handover/](docs/handover/README.md) has the feature guide, the operations runbook, the dashboard guide, a correction-of-errors template, the known limits and open decisions, and an acceptance checklist.
+
 **Step by step:** [README-RUN-AND-TEST.md](README-RUN-AND-TEST.md) starts from a laptop with nothing installed (tools, getting the code from GitHub), then gives one command that runs every test and launches the console (`powershell -ExecutionPolicy Bypass -File .\run-all.ps1`), followed by the manual steps, with Docker (`docker compose up --build`) or without.
 
 **Host it on AWS with Amazon Bedrock:** [deploy/aws/README.md](deploy/aws/README.md) is a runbook for one small server (HTTPS front door, console, private API, Bedrock through an instance role, no stored AWS keys). The files have been syntax-checked but not yet run on AWS.
