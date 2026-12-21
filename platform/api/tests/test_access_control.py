@@ -187,6 +187,44 @@ class AccessControlTest(unittest.TestCase):
         ids = {self.call("GET", "/api/v1/health")[1]["X-Request-Id"] for _ in range(20)}
         self.assertEqual(len(ids), 20)
 
+    def test_an_early_refusal_still_reaches_a_client_that_sent_a_body(self):
+        # 401, 403 and 405 are decided before the body matters. If the server answered and closed with the body unread,
+        # Windows resets the connection and the client sees ConnectionAbortedError instead of the answer.
+        big = {"decision": "APPROVED", "note": "x" * 60000}  # under the 64 KiB limit, so a closed-early connection leaves it unread
+        wrong_claim = "CLM-2024-2092"  # alice's, so bob is out of scope
+        expected = []
+        for _ in range(120):
+            expected.append((self.call("PUT", f"/api/v1/claims/{wrong_claim}/decision", self.bob, body=big)[0], 403))
+            expected.append((self.call("PUT", f"/api/v1/claims/{wrong_claim}/triage-result/void", self.bob, body=big)[0], 403))
+            expected.append((self.call("PUT", f"/api/v1/claims/{wrong_claim}/decision", None, body=big)[0], 401))
+            expected.append((self.call("POST", "/api/v1/claims", self.lead, body=big)[0], 405))
+            expected.append((self.call("PUT", "/api/v1/nowhere", self.lead, body=big)[0], 405))
+        self.assertTrue(all(got == want for got, want in expected), [e for e in expected if e[0] != e[1]][:3])
+
+    def test_a_client_still_sending_its_body_gets_the_answer_not_a_reset(self):
+        # Deterministic version of the above: the client sends the head and the first part of the body, pauses, then sends
+        # the rest (a slow or large upload). A server that answers 403 and closes without reading the body has closed with
+        # data unread, so the rest of the upload hits a reset connection and the client never sees the answer.
+        import socket
+        import time
+        body = json.dumps({"decision": "APPROVED", "note": "x" * 60000}).encode()
+        head = (f"PUT /api/v1/claims/CLM-2024-2092/decision HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {self.bob}\r\n"
+                f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode()
+        for _ in range(5):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+                sock.sendall(head + body[:1000])
+                time.sleep(0.25)  # an early-answering server has answered and closed by now
+                sock.sendall(body[1000:])
+                data = b""
+                while chunk := sock.recv(65536):
+                    data += chunk
+            self.assertTrue(data.startswith(b"HTTP/1."), data[:60])
+            self.assertIn(b" 403 ", data.split(b"\r\n", 1)[0])
+
+    def test_an_oversized_body_is_refused_without_being_read(self):
+        status, _, parsed = self.call("PUT", f"/api/v1/claims/{CLAIM}/decision", self.alice, body={"decision": "APPROVED", "note": "x" * 70000})
+        self.assertEqual((status, parsed["code"]), (422, "BODY_TOO_LARGE"))
+
     def test_classify(self):
         cases = {
             ("GET", "/api/v1/claims"): ("claims.list", "claims:*"),

@@ -449,7 +449,8 @@ class VoidTest(Base):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         first = self.written()
-        env = {"CLAIMSENSE_API_KEY": self.alice, "CLAIMSENSE_BASE_URL": self.base}
+        audit_log = Path(self.tmp.name) / "agent-audit.jsonl"  # never the real log: the helper writes an audit record
+        env = {"CLAIMSENSE_API_KEY": self.alice, "CLAIMSENSE_BASE_URL": self.base, "CLAIMSENSE_AUDIT_LOG": str(audit_log)}
         argv = ["--claim", CLAIM, "--reason", "wrong amount"]
         with unittest.mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(mod.main(argv), 0)
@@ -463,6 +464,12 @@ class VoidTest(Base):
             self.assertEqual(mod.main(argv + ["--yes"]), 1)  # an agent key is refused
         with unittest.mock.patch.dict(os.environ, {"CLAIMSENSE_API_KEY": ""}), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(mod.main(argv), 2)
+        recs = [json.loads(x) for x in audit_log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(r["operation"], r["status"], r["claim_id"]) for r in recs],
+                         [("void_triage_result", "ok", CLAIM), ("void_triage_result", "denied", CLAIM)])
+        self.assertEqual(recs[0]["result_id"], first["result_id"])
+        self.assertEqual(recs[0]["actor"]["api_principal"], {"adjuster": "alice", "role": "adjuster"})
+        self.assertNotIn("wrong amount", json.dumps(recs))  # the reason text is not copied into the agent audit log
 
     def test_a_failed_persist_voids_nothing_and_is_retryable(self):
         with tempfile.TemporaryDirectory() as t:

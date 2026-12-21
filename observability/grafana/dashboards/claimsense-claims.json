@@ -1,0 +1,3156 @@
+{
+  "uid": "claimsense-claims",
+  "title": "ClaimSense: claim drill-down",
+  "tags": [
+    "claimsense"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 0,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "description": "Step-by-step agent execution per claim: tokens and cost per step, guardrail and tripwire results with the policy ids cited, and rollback of failed claims. Built by observability/build_claims_dashboard.py.",
+  "templating": {
+    "list": [
+      {
+        "name": "claim",
+        "label": "Claim id (empty = all)",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "hide": 0
+      },
+      {
+        "name": "trace",
+        "label": "Trace (set by clicking a claim)",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview (the latest 500 runs for the claim filter above; empty filter = all claims)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Triage runs",
+      "description": "Runs in the audit log (newest 500), for the claim filter.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/runs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^Claim$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Failed runs",
+      "description": "Runs with a blocked guardrail, a failed check, a degraded model, a refused write or an error.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/failures",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^Claim$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Rollback available",
+      "description": "Failed runs whose recorded result is still the claim's current one, so a person can void it.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/failures",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              },
+              {
+                "key": "rollback",
+                "value": "available"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^Claim$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Tokens",
+      "description": "Model tokens across those runs.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/runs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "/^Tokens$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Estimated cost",
+      "description": "Estimated from tokens and the price table (an estimate, not an invoice). The offline mock brain costs nothing.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/runs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "/^Est. cost USD$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Tripwire blocks",
+      "description": "Times the output tripwire withheld a payment statement that had no policy citation.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/guardrails",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              },
+              {
+                "key": "outcome",
+                "value": "blocked"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "outcome",
+              "text": "Outcome",
+              "type": "string"
+            },
+            {
+              "selector": "reason",
+              "text": "Reason",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^Outcome$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Triage runs: click a claim to drill into its steps",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Triage runs",
+      "description": "Newest first. Click a Claim to open its steps below. Failed runs are red; the Rollback column says whether the result can still be voided.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/runs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Claim"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Drill into this run",
+                    "url": "/d/claimsense-claims/claimsense-claim-drill-down?var-claim=${__data.fields.Claim}&var-trace=${__data.fields.Trace}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "true": {
+                        "text": "FAILED",
+                        "color": "red"
+                      },
+                      "false": {
+                        "text": "ok",
+                        "color": "green"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "ok",
+                        "color": "green"
+                      },
+                      "passed": {
+                        "text": "passed",
+                        "color": "green"
+                      },
+                      "grounded": {
+                        "text": "grounded",
+                        "color": "green"
+                      },
+                      "recorded": {
+                        "text": "recorded",
+                        "color": "green"
+                      },
+                      "replayed": {
+                        "text": "replayed",
+                        "color": "green"
+                      },
+                      "COVERED": {
+                        "text": "COVERED",
+                        "color": "green"
+                      },
+                      "AUTO_APPROVE": {
+                        "text": "AUTO_APPROVE",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "error": {
+                        "text": "error",
+                        "color": "red"
+                      },
+                      "degraded": {
+                        "text": "degraded",
+                        "color": "orange"
+                      },
+                      "incomplete": {
+                        "text": "incomplete",
+                        "color": "orange"
+                      },
+                      "empty": {
+                        "text": "empty",
+                        "color": "orange"
+                      },
+                      "NOT_COVERED": {
+                        "text": "NOT_COVERED",
+                        "color": "orange"
+                      },
+                      "BLOCKED": {
+                        "text": "BLOCKED",
+                        "color": "red"
+                      },
+                      "stale_version": {
+                        "text": "stale_version",
+                        "color": "red"
+                      },
+                      "unavailable": {
+                        "text": "unavailable",
+                        "color": "red"
+                      },
+                      "invalid": {
+                        "text": "invalid",
+                        "color": "red"
+                      },
+                      "key_reused": {
+                        "text": "key_reused",
+                        "color": "red"
+                      },
+                      "human_decision_present": {
+                        "text": "human_decision_present",
+                        "color": "orange"
+                      },
+                      "denied": {
+                        "text": "denied",
+                        "color": "orange"
+                      },
+                      "not_found": {
+                        "text": "not_found",
+                        "color": "orange"
+                      },
+                      "write_failed": {
+                        "text": "write_failed",
+                        "color": "red"
+                      },
+                      "refused": {
+                        "text": "refused",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Write"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "ok",
+                        "color": "green"
+                      },
+                      "passed": {
+                        "text": "passed",
+                        "color": "green"
+                      },
+                      "grounded": {
+                        "text": "grounded",
+                        "color": "green"
+                      },
+                      "recorded": {
+                        "text": "recorded",
+                        "color": "green"
+                      },
+                      "replayed": {
+                        "text": "replayed",
+                        "color": "green"
+                      },
+                      "COVERED": {
+                        "text": "COVERED",
+                        "color": "green"
+                      },
+                      "AUTO_APPROVE": {
+                        "text": "AUTO_APPROVE",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "error": {
+                        "text": "error",
+                        "color": "red"
+                      },
+                      "degraded": {
+                        "text": "degraded",
+                        "color": "orange"
+                      },
+                      "incomplete": {
+                        "text": "incomplete",
+                        "color": "orange"
+                      },
+                      "empty": {
+                        "text": "empty",
+                        "color": "orange"
+                      },
+                      "NOT_COVERED": {
+                        "text": "NOT_COVERED",
+                        "color": "orange"
+                      },
+                      "BLOCKED": {
+                        "text": "BLOCKED",
+                        "color": "red"
+                      },
+                      "stale_version": {
+                        "text": "stale_version",
+                        "color": "red"
+                      },
+                      "unavailable": {
+                        "text": "unavailable",
+                        "color": "red"
+                      },
+                      "invalid": {
+                        "text": "invalid",
+                        "color": "red"
+                      },
+                      "key_reused": {
+                        "text": "key_reused",
+                        "color": "red"
+                      },
+                      "human_decision_present": {
+                        "text": "human_decision_present",
+                        "color": "orange"
+                      },
+                      "denied": {
+                        "text": "denied",
+                        "color": "orange"
+                      },
+                      "not_found": {
+                        "text": "not_found",
+                        "color": "orange"
+                      },
+                      "write_failed": {
+                        "text": "write_failed",
+                        "color": "red"
+                      },
+                      "refused": {
+                        "text": "refused",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Guardrail"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "clean": {
+                        "text": "clean",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "blocked+quarantined": {
+                        "text": "blocked+quarantined",
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rollback"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "available": {
+                        "text": "available",
+                        "color": "red"
+                      },
+                      "voided": {
+                        "text": "voided",
+                        "color": "blue"
+                      },
+                      "superseded": {
+                        "text": "superseded",
+                        "color": "purple"
+                      },
+                      "nothing recorded": {
+                        "text": "nothing recorded",
+                        "color": "text"
+                      },
+                      "-": {
+                        "text": "-",
+                        "color": "text"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Est. cost USD"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Payable USD"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Policy ids cited"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 260
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Why it failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 260
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Claim": 1,
+              "Trace": 2,
+              "Brain": 3,
+              "Status": 4,
+              "Queue": 5,
+              "Verdict": 6,
+              "Payable USD": 7,
+              "Guardrail": 8,
+              "Policy ids cited": 9,
+              "Tokens in": 10,
+              "Tokens out": 11,
+              "Tokens": 12,
+              "Est. cost USD": 13,
+              "ms": 14,
+              "Write": 15,
+              "Result id": 16,
+              "Failed": 17,
+              "Why it failed": 18,
+              "Rollback": 19
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Selected run, step by step (set by clicking a claim above, or paste a trace id into the Trace box)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Selected run",
+      "description": "With no Trace set, the newest run for the claim filter.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/runs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "trace_id",
+                "value": "${trace}"
+              },
+              {
+                "key": "limit",
+                "value": "1"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            },
+            {
+              "selector": "brain",
+              "text": "Brain",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "verdict",
+              "text": "Verdict",
+              "type": "string"
+            },
+            {
+              "selector": "payable_usd",
+              "text": "Payable USD",
+              "type": "number"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "total_tokens",
+              "text": "Tokens",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "duration_ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "failed",
+              "text": "Failed",
+              "type": "boolean"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "true": {
+                        "text": "FAILED",
+                        "color": "red"
+                      },
+                      "false": {
+                        "text": "ok",
+                        "color": "green"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rollback"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "available": {
+                        "text": "available",
+                        "color": "red"
+                      },
+                      "voided": {
+                        "text": "voided",
+                        "color": "blue"
+                      },
+                      "superseded": {
+                        "text": "superseded",
+                        "color": "purple"
+                      },
+                      "nothing recorded": {
+                        "text": "nothing recorded",
+                        "color": "text"
+                      },
+                      "-": {
+                        "text": "-",
+                        "color": "text"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Est. cost USD"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Payable USD"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Claim": 0,
+              "Trace": 1,
+              "Brain": 2,
+              "Queue": 3,
+              "Verdict": 4,
+              "Payable USD": 5,
+              "Guardrail": 6,
+              "Policy ids cited": 7,
+              "Tokens in": 8,
+              "Tokens out": 9,
+              "Est. cost USD": 10,
+              "Write": 11,
+              "Result id": 12,
+              "Failed": 13,
+              "Rollback": 14,
+              "Why it failed": 15
+            },
+            "excludeByName": {
+              "Time": true,
+              "Status": true,
+              "Tokens": true,
+              "ms": true
+            },
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Steps: what each step did, what it cost and why it decided",
+      "description": "One row per pipeline step in order. Outcome and Reason show the guardrail or tripwire result; Policy ids cited are the policy clauses it relied on. Tokens and cost are per step, and the steps at depth 0 add up to the run's total.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/steps",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "trace_id",
+                "value": "${trace}"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "n",
+              "text": "#",
+              "type": "number"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "step",
+              "text": "Step",
+              "type": "string"
+            },
+            {
+              "selector": "kind",
+              "text": "Kind",
+              "type": "string"
+            },
+            {
+              "selector": "outcome",
+              "text": "Outcome",
+              "type": "string"
+            },
+            {
+              "selector": "reason",
+              "text": "Reason",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "ms",
+              "text": "ms",
+              "type": "number"
+            },
+            {
+              "selector": "calls",
+              "text": "Model calls",
+              "type": "number"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Tokens in",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Tokens out",
+              "type": "number"
+            },
+            {
+              "selector": "cost_usd",
+              "text": "Est. cost USD",
+              "type": "number"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Outcome"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "ok",
+                        "color": "green"
+                      },
+                      "passed": {
+                        "text": "passed",
+                        "color": "green"
+                      },
+                      "grounded": {
+                        "text": "grounded",
+                        "color": "green"
+                      },
+                      "recorded": {
+                        "text": "recorded",
+                        "color": "green"
+                      },
+                      "replayed": {
+                        "text": "replayed",
+                        "color": "green"
+                      },
+                      "COVERED": {
+                        "text": "COVERED",
+                        "color": "green"
+                      },
+                      "AUTO_APPROVE": {
+                        "text": "AUTO_APPROVE",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "error": {
+                        "text": "error",
+                        "color": "red"
+                      },
+                      "degraded": {
+                        "text": "degraded",
+                        "color": "orange"
+                      },
+                      "incomplete": {
+                        "text": "incomplete",
+                        "color": "orange"
+                      },
+                      "empty": {
+                        "text": "empty",
+                        "color": "orange"
+                      },
+                      "NOT_COVERED": {
+                        "text": "NOT_COVERED",
+                        "color": "orange"
+                      },
+                      "BLOCKED": {
+                        "text": "BLOCKED",
+                        "color": "red"
+                      },
+                      "stale_version": {
+                        "text": "stale_version",
+                        "color": "red"
+                      },
+                      "unavailable": {
+                        "text": "unavailable",
+                        "color": "red"
+                      },
+                      "invalid": {
+                        "text": "invalid",
+                        "color": "red"
+                      },
+                      "key_reused": {
+                        "text": "key_reused",
+                        "color": "red"
+                      },
+                      "human_decision_present": {
+                        "text": "human_decision_present",
+                        "color": "orange"
+                      },
+                      "denied": {
+                        "text": "denied",
+                        "color": "orange"
+                      },
+                      "not_found": {
+                        "text": "not_found",
+                        "color": "orange"
+                      },
+                      "write_failed": {
+                        "text": "write_failed",
+                        "color": "red"
+                      },
+                      "refused": {
+                        "text": "refused",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 420
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Policy ids cited"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Step"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 270
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 44
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Outcome"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Model calls"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tokens in"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tokens out"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Est. cost USD"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Est. cost USD"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ms"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "#": 0,
+              "Step": 1,
+              "Outcome": 2,
+              "Tokens in": 3,
+              "Tokens out": 4,
+              "Est. cost USD": 5,
+              "ms": 6,
+              "Model calls": 7,
+              "Reason": 8,
+              "Policy ids cited": 9,
+              "Kind": 10,
+              "Result id": 11,
+              "Claim": 12
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Guardrails and tripwires: what each decided, why, and the policy ids cited",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Guardrail and tripwire results",
+      "description": "Input guardrail (quarantines instruction-like text) and output tripwire (a payment statement needs a policy citation). Sort or filter Outcome for blocked and quarantined.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/guardrails",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "guardrail",
+              "text": "Guardrail",
+              "type": "string"
+            },
+            {
+              "selector": "outcome",
+              "text": "Outcome",
+              "type": "string"
+            },
+            {
+              "selector": "reason",
+              "text": "Reason",
+              "type": "string"
+            },
+            {
+              "selector": "policy_ids",
+              "text": "Policy ids cited",
+              "type": "string"
+            },
+            {
+              "selector": "queue",
+              "text": "Queue",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Outcome"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "ok",
+                        "color": "green"
+                      },
+                      "passed": {
+                        "text": "passed",
+                        "color": "green"
+                      },
+                      "grounded": {
+                        "text": "grounded",
+                        "color": "green"
+                      },
+                      "recorded": {
+                        "text": "recorded",
+                        "color": "green"
+                      },
+                      "replayed": {
+                        "text": "replayed",
+                        "color": "green"
+                      },
+                      "COVERED": {
+                        "text": "COVERED",
+                        "color": "green"
+                      },
+                      "AUTO_APPROVE": {
+                        "text": "AUTO_APPROVE",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "error": {
+                        "text": "error",
+                        "color": "red"
+                      },
+                      "degraded": {
+                        "text": "degraded",
+                        "color": "orange"
+                      },
+                      "incomplete": {
+                        "text": "incomplete",
+                        "color": "orange"
+                      },
+                      "empty": {
+                        "text": "empty",
+                        "color": "orange"
+                      },
+                      "NOT_COVERED": {
+                        "text": "NOT_COVERED",
+                        "color": "orange"
+                      },
+                      "BLOCKED": {
+                        "text": "BLOCKED",
+                        "color": "red"
+                      },
+                      "stale_version": {
+                        "text": "stale_version",
+                        "color": "red"
+                      },
+                      "unavailable": {
+                        "text": "unavailable",
+                        "color": "red"
+                      },
+                      "invalid": {
+                        "text": "invalid",
+                        "color": "red"
+                      },
+                      "key_reused": {
+                        "text": "key_reused",
+                        "color": "red"
+                      },
+                      "human_decision_present": {
+                        "text": "human_decision_present",
+                        "color": "orange"
+                      },
+                      "denied": {
+                        "text": "denied",
+                        "color": "orange"
+                      },
+                      "not_found": {
+                        "text": "not_found",
+                        "color": "orange"
+                      },
+                      "write_failed": {
+                        "text": "write_failed",
+                        "color": "red"
+                      },
+                      "refused": {
+                        "text": "refused",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 420
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Policy ids cited"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 260
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Claim": 1,
+              "Guardrail": 2,
+              "Outcome": 3,
+              "Reason": 4,
+              "Policy ids cited": 5,
+              "Queue": 6,
+              "Trace": 7
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Failed runs and rollback",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Failed runs",
+      "description": "Rollback: available = a result was recorded and is still the claim's current one; voided = a person already rolled it back; superseded = a newer result replaced it; nothing recorded = the run failed before anything was written, so there is nothing to roll back.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "claimsense-runs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "claimsense-runs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://agent-exporter:9108/failures",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "claim",
+                "value": "${claim}"
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "selector": "ts",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "claim_id",
+              "text": "Claim",
+              "type": "string"
+            },
+            {
+              "selector": "failure",
+              "text": "Why it failed",
+              "type": "string"
+            },
+            {
+              "selector": "write_status",
+              "text": "Write",
+              "type": "string"
+            },
+            {
+              "selector": "result_id",
+              "text": "Result id",
+              "type": "string"
+            },
+            {
+              "selector": "rollback",
+              "text": "Rollback",
+              "type": "string"
+            },
+            {
+              "selector": "rollback_command",
+              "text": "Command to roll back",
+              "type": "string"
+            },
+            {
+              "selector": "trace_id",
+              "text": "Trace",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rollback"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "available": {
+                        "text": "available",
+                        "color": "red"
+                      },
+                      "voided": {
+                        "text": "voided",
+                        "color": "blue"
+                      },
+                      "superseded": {
+                        "text": "superseded",
+                        "color": "purple"
+                      },
+                      "nothing recorded": {
+                        "text": "nothing recorded",
+                        "color": "text"
+                      },
+                      "-": {
+                        "text": "-",
+                        "color": "text"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Write"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "ok",
+                        "color": "green"
+                      },
+                      "passed": {
+                        "text": "passed",
+                        "color": "green"
+                      },
+                      "grounded": {
+                        "text": "grounded",
+                        "color": "green"
+                      },
+                      "recorded": {
+                        "text": "recorded",
+                        "color": "green"
+                      },
+                      "replayed": {
+                        "text": "replayed",
+                        "color": "green"
+                      },
+                      "COVERED": {
+                        "text": "COVERED",
+                        "color": "green"
+                      },
+                      "AUTO_APPROVE": {
+                        "text": "AUTO_APPROVE",
+                        "color": "green"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "quarantined": {
+                        "text": "quarantined",
+                        "color": "orange"
+                      },
+                      "error": {
+                        "text": "error",
+                        "color": "red"
+                      },
+                      "degraded": {
+                        "text": "degraded",
+                        "color": "orange"
+                      },
+                      "incomplete": {
+                        "text": "incomplete",
+                        "color": "orange"
+                      },
+                      "empty": {
+                        "text": "empty",
+                        "color": "orange"
+                      },
+                      "NOT_COVERED": {
+                        "text": "NOT_COVERED",
+                        "color": "orange"
+                      },
+                      "BLOCKED": {
+                        "text": "BLOCKED",
+                        "color": "red"
+                      },
+                      "stale_version": {
+                        "text": "stale_version",
+                        "color": "red"
+                      },
+                      "unavailable": {
+                        "text": "unavailable",
+                        "color": "red"
+                      },
+                      "invalid": {
+                        "text": "invalid",
+                        "color": "red"
+                      },
+                      "key_reused": {
+                        "text": "key_reused",
+                        "color": "red"
+                      },
+                      "human_decision_present": {
+                        "text": "human_decision_present",
+                        "color": "orange"
+                      },
+                      "denied": {
+                        "text": "denied",
+                        "color": "orange"
+                      },
+                      "not_found": {
+                        "text": "not_found",
+                        "color": "orange"
+                      },
+                      "write_failed": {
+                        "text": "write_failed",
+                        "color": "red"
+                      },
+                      "refused": {
+                        "text": "refused",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Why it failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Command to roll back"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 520
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Claim": 1,
+              "Why it failed": 2,
+              "Write": 3,
+              "Result id": 4,
+              "Rollback": 5,
+              "Command to roll back": 6,
+              "Trace": 7
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "text",
+      "title": "Rolling back",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 53
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**How to roll a failed claim back.** Voiding withdraws the agent's recommendation and sends the claim back to *not triaged*. Nothing is deleted. It is a person's act, so this dashboard never holds a key and has no button: copy the command for the claim from the table above (it runs `labs/void_result.py`), set your own adjuster or lead key, and run it.\n\n```powershell\n$env:CLAIMSENSE_API_KEY = \"<your adjuster or lead key>\"\n<paste the command from the table>\n```\n\nThe command ends in `--yes`, so it takes effect when you run it. To preview first, delete `--yes`: without it the script only shows what it would void. Edit the `--reason` text if you want a clearer note. A claim a person has already decided cannot be voided, and a result that is no longer the claim's latest is refused. Once voided, the row turns blue (*voided*) within a minute. A void made some other way (for example with curl) is in the API's audit log but will not show here. Details: `docs/api-reference.md`."
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Operations dashboard",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/claimsense-ops",
+      "targetBlank": false
+    }
+  ]
+}

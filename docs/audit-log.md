@@ -21,6 +21,7 @@ Everything the agent is asked to do through the command line or the MCP server i
 | `steps` | every pipeline step with its kind, nesting depth and milliseconds (load, input guardrail, triage, evidence, coverage, output guardrail, handoff, write-back) |
 | `tokens` | model `calls`, `failed_calls`, `input_tokens`, `output_tokens`, `total_tokens` (all zero for the offline mock brain) |
 | `brain`, `backend` | which brain (for example `litellm:openai/gpt-4o-mini`) and which data source |
+| step fields | each step in `steps` also carries `outcome` (for example passed, quarantined, blocked, grounded, error), a short `reason` (at most 300 characters, never claim text), `policy_ids` cited (at most 12), `result_id` for the write step, and `tokens` (calls, failed calls, input and output) for steps that called the model. Top-level steps add up to the run's totals |
 | `duration_ms`, `trace_id`, `error` | elapsed time, the trace id, and a short error message when the operation failed |
 | `prev_hash`, `hash` | the hash chain (below) |
 

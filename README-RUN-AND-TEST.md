@@ -152,7 +152,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 287 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 323 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -162,7 +162,7 @@ python -m unittest discover -s tests
 cd ../..
 ```
 
-Pass: `Ran 87 tests` and `OK`. Takes about 20 seconds. These include the access-control tests: every route and every HTTP method refuses a missing or wrong key, and every call, granted or refused, leaves one audit line with user, action and resource.
+Pass: `Ran 90 tests` and `OK`. Takes about 20 seconds. These include the access-control tests: every route and every HTTP method refuses a missing or wrong key, and every call, granted or refused, leaves one audit line with user, action and resource.
 
 ### 3. The two-user access test (the trust boundary)
 
@@ -226,8 +226,8 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 287 tests OK (16 skipped without the SDK) |
-| 2 | API tests | 87 tests OK |
+| 1 | Agent tests | 323 tests OK (16 skipped without the SDK) |
+| 2 | API tests | 90 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
 | 5 | Narrative evaluator | `EVALUATOR: PASS`, 12 of 12 negative controls caught |

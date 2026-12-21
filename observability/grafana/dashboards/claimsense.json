@@ -3889,5 +3889,13 @@
       }
     }
   ],
-  "links": []
+  "links": [
+    {
+      "title": "Claim drill-down",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/claimsense-claims",
+      "targetBlank": false
+    }
+  ]
 }

@@ -36,8 +36,9 @@ observe: ## start Prometheus + Grafana (needs Docker and `docker compose up -d -
 observe-down: ## stop Prometheus, Grafana and the agent exporter (keeps their data volumes)
 	docker compose --profile observability stop prometheus grafana agent-exporter
 
-dashboard: ## rebuild observability/grafana/dashboards/claimsense.json from build_dashboard.py
+dashboard: ## rebuild both Grafana dashboards (claimsense.json, claimsense-claims.json) from their builders
 	$(PY) observability/build_dashboard.py
+	$(PY) observability/build_claims_dashboard.py
 
 promptfoo: ## the second evaluator, built on promptfoo (first use installs about 650 MB; JUDGE=1 grades a live model)
 	cd evals/promptfoo && $(PY) gate.py --install $(if $(JUDGE),--judge,)

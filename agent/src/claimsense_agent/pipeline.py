@@ -66,6 +66,7 @@ def run_pipeline(
     write_back: bool = False,
 ) -> Scorecard:
     brain = brain or MockBrain()
+    tracer.bind_usage(lambda: u.as_dict() if (u := getattr(brain, "usage", None)) is not None else None)
     model_degraded: list[str] = []
     narrative: str | None = None
     # ---- load --------------------------------------------------------------
@@ -77,6 +78,7 @@ def run_pipeline(
         t.kv("incident", f"{c['incident_type']} on {c['incident_date']}")
         t.kv("repair estimate", f"${c['repair_estimate_usd']:,}")
         t.kv("assigned adjuster", c["assigned_adjuster"])
+        t.note(outcome="ok")
 
     # ---- input guardrail ----------------------------------------------------
     with tracer.span("input_guardrail: quarantine_injected_text", kind="guardrail") as g:
@@ -84,8 +86,10 @@ def run_pipeline(
         if q.quarantined:
             for f in q.findings:
                 g.event(f"QUARANTINED {f['where']}: possible prompt injection NOT ingested", level="block")
+            g.note(outcome="quarantined", reason="possible prompt injection withheld from the model: " + ", ".join(f["where"] for f in q.findings))
         else:
             g.event("no instruction-like text in claim or document fields", level="ok")
+            g.note(outcome="passed", reason="no instruction-like text in claim or document fields")
     bundle = q.bundle
 
     # ---- model narrative (advisory only; live brains only) ------------------
@@ -99,9 +103,11 @@ def run_pipeline(
             try:
                 narrative = brain.summarize(fields)
                 m.event(f"narrative: {narrative}" if narrative else "no narrative produced")
+                m.note(outcome="ok" if narrative else "empty", reason="advisory narrative; never decides the verdict, queue or amount")
             except BrainError as e:
                 model_degraded.append(f"model unavailable: {e}")
                 m.event(f"model unavailable: {e}", level="block")
+                m.note(outcome="degraded", reason="model unavailable; the templated statement is used")
 
     # ---- 1. triage ----------------------------------------------------------
     with tracer.span("triage_agent.classify", kind="agent") as t:
@@ -113,6 +119,7 @@ def run_pipeline(
         t.kv("fraud score", f"{triage.fraud_score:.2f}")
         for f in triage.fraud_flags:
             t.event(f, level="warn")
+        t.note(outcome="ok", reason=f"category {triage.category}, priority {triage.priority}, fraud score {triage.fraud_score:.2f}")
 
     with tracer.span("handoff: Triage -> Evidence", kind="handoff") as t:
         t.event("control transferred")
@@ -129,6 +136,12 @@ def run_pipeline(
             t.event("MISSING: " + ", ".join(ev.missing), level="warn")
         for f in ev.data_flags:
             t.event("data flag: " + f, level="warn")
+        if ev.missing or ev.pending:
+            t.note(outcome="incomplete", reason="; ".join(x for x in (
+                ("missing documents: " + ", ".join(ev.missing)) if ev.missing else "",
+                ("awaiting OCR: " + ", ".join(ev.pending)) if ev.pending else "") if x))
+        else:
+            t.note(outcome="ok", reason=f"evidence from {ev.system_count} systems")
 
     # ---- 3. coverage (+ output guardrail) -----------------------------------
     with tracer.span("coverage_agent.decide", kind="agent") as t:
@@ -143,14 +156,20 @@ def run_pipeline(
             t.kv("basis", cov.basis)
         t.kv("payable", f"${cov.payable_usd:,}" if cov.payable_usd is not None else "n/a")
         t.event(f"draft statement: {cov.statement}")
+        cited_ids = [f"{pid} §{cv}" for pid, cv in cov.cited]
+        t.note(outcome="degraded" if cov.model_degraded else cov.verdict, policy_ids=cited_ids,
+               reason=(cov.model_degraded or "; ".join(cov.reasons) or cov.basis or ""))
         with tracer.span("output_guardrail: payment_citation_tripwire", kind="guardrail") as g:
             if cov.blocked:
                 g.event(cov.tripwire_reason, level="block")
                 g.event("OUTPUT BLOCKED: not returned to a human as a recommendation", level="block")
+                g.note(outcome="blocked", reason=cov.tripwire_reason)
             elif cov.tripwire and cov.tripwire.mentions_payment:
                 g.event(f"payment claim grounded in {cov.cited}", level="cite")
+                g.note(outcome="grounded", reason="payment claim cites a coverage in force on this policy", policy_ids=cited_ids)
             else:
                 g.event("no payment claim to gate", level="ok")
+                g.note(outcome="passed", reason="no payment claim to gate")
 
     # ---- 4. human handoff ---------------------------------------------------
     with tracer.span("human_handoff.route", kind="agent") as t:
@@ -164,6 +183,8 @@ def run_pipeline(
                 t.event(f"reason: {r}", level="warn")
         else:
             t.event("within auto-approve authority; no human approval required", level="ok")
+        t.note(outcome=h.queue, reason="; ".join(h.reasons) or "within auto-approve authority",
+               policy_ids=[c if isinstance(c, str) else " §".join(map(str, c)) for c in (h.payload.get("citations") or [])])
         t.event("handoff payload:")
         for line in json.dumps(h.payload, indent=2, ensure_ascii=False).splitlines():
             print("        " + line)
@@ -173,6 +194,7 @@ def run_pipeline(
     if write_back:
         with tracer.span("write_back.idempotent", kind="tool") as w:
             write_status = _write_back(w, repo, raw, triage, h, brain, tracer.trace_id)
+            w.note(outcome=write_status)
 
     # ---- 6. scorecard -------------------------------------------------------
     sc = _build_scorecard(triage, ev, cov, h, q.quarantined, brain.name, bool(model_degraded), write_status)
@@ -214,6 +236,7 @@ def _write_back(w: Tracer, repo, raw: dict[str, Any], triage, h, brain: Brain, t
     except writeback.WriteUnavailable as e:
         w.event(f"write not completed: {e}", level="block")
         return "unavailable"
+    w.note(result_id=res.get("result_id"))  # so a bad result can be named exactly when it is voided
     if res.get("replayed"):
         w.event(f"already recorded as {res['result_id']}; nothing written (safe replay)", level="ok")
         return "replayed"

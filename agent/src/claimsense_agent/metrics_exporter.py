@@ -8,7 +8,10 @@ incrementally (only the bytes added since the last scrape) and starts over if th
     python -m claimsense_agent metrics-exporter --port 9108            # serve http://127.0.0.1:9108/metrics
     python -m claimsense_agent metrics-exporter --once                 # print the metrics once and exit
 
-What it exports is counts, timings, token totals and the shape of the outcome (queue, verdict, brain, guardrail
+Besides /metrics it serves the claim drill-down as JSON for Grafana (/runs, /steps, /guardrails, /failures). Those rows DO
+carry claim ids, policy ids, queues and amounts, which is why this port must never be published outside the private network.
+
+What /metrics exports is counts, timings, token totals and the shape of the outcome (queue, verdict, brain, guardrail
 flags). It never exports a claim id, a user or host name, free text or a key. The one place a label comes from
 free-form data is the step name, which is a fixed string in the pipeline code; any other value is bucketed as
 ``other``. The endpoint has no authentication, so bind it to localhost or a private network only.
@@ -19,10 +22,12 @@ import json
 import re
 import threading
 import time
+from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from . import audit, pricing
 
@@ -31,6 +36,10 @@ OP_BUCKETS = (0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300)
 STEP_BUCKETS = (0.001, 0.005, 0.025, 0.1, 0.5, 1, 2.5, 5, 10, 30)
 _STEP_OK = re.compile(r"^[A-Za-z0-9_.:>\- ]{1,60}$")
 MAX_STEP_NAMES = 40
+MAX_RUNS = 2000        # triage runs kept in memory for the drill-down JSON, newest last
+MAX_ROWS = 500         # most rows one JSON query returns
+_SAFE_CMD = re.compile(r"[^A-Za-z0-9 ,:;._\-]")
+WRITE_FINE = ("recorded", "replayed", "not_requested")
 VERIFY_EVERY_SECONDS = 60.0
 
 
@@ -105,6 +114,8 @@ class AuditMetrics:
         self._records = 0
         self._last_ts: float | None = None
         self._steps: set[str] = set()
+        self._runs: deque[dict[str, Any]] = deque(maxlen=MAX_RUNS)   # one summary per triage run, with its steps
+        self._voided: dict[str, str] = {}                              # result_id -> time it was voided
         S = _Series
         self.ops = S("claimsense_agent_operations_total", "counter", "Agent operations finished, by operation, status and source (cli or mcp).", ("operation", "status", "source"))
         self.intents = S("claimsense_agent_write_intents_total", "counter", "Write intents logged before a result was written to the API.", ("operation",))
@@ -161,6 +172,10 @@ class AuditMetrics:
             if isinstance(s.get("ms"), (int, float)):
                 self.step.observe(s["ms"] / 1000.0, str(s.get("kind") or "?")[:20], self._step_label(s.get("step")))
         res = r.get("result") or {}
+        if r.get("event") == "triage":
+            self._runs.append(self._summarise(r, brain))
+        elif r.get("event") == "void" and status == "ok" and isinstance(r.get("result_id"), str):
+            self._voided[r["result_id"]] = str(r.get("ts") or "")
         if r.get("event") == "triage" and status == "ok":
             self.triage.inc(str(res.get("queue") or "?"), str(res.get("coverage_verdict") or "?"), brain)
             self.recs.inc(str(res.get("recommendation_source") or "?"))
@@ -175,6 +190,134 @@ class AuditMetrics:
             self.eval_cases.set(res.get("cases") or 0, op)
             if ts:
                 self.eval_ts.set(ts, op)
+
+    # -- the claim drill-down ------------------------------------------------
+    def _cost(self, brain: str, tokens: dict[str, Any]) -> float | None:
+        """Estimated USD for these tokens, or None if the brain has no price (never guessed)."""
+        c = pricing.cost_usd(brain, int(tokens.get("input_tokens") or 0), int(tokens.get("output_tokens") or 0), self.prices)
+        return None if c is None else round(c[0] + c[1], 6)
+
+    def _summarise(self, r: dict[str, Any], brain: str) -> dict[str, Any]:
+        """One triage run, flattened for a table: who/what/result, tokens and cost, guardrails, and whether it failed."""
+        res = r.get("result") or {}
+        t = r.get("tokens") or {}
+        steps = [s for s in (r.get("steps") or []) if isinstance(s, dict)]
+        write_status = str(res.get("write_status") or "not_requested")
+        result_id = next((s.get("result_id") for s in steps if isinstance(s.get("result_id"), str)), None)
+        why: list[str] = []
+        if r.get("status") != "ok":
+            why.append(f"run {r.get('status')}")
+        if res.get("guardrail_blocked"):
+            why.append("the output guardrail blocked the draft statement")
+        if res.get("model_degraded"):
+            why.append("the model failed or was rejected, so the template was used")
+        if res.get("failed_checks"):
+            why.append("checks failed: " + ", ".join(str(x) for x in res["failed_checks"])[:160])
+        if write_status not in WRITE_FINE:
+            why.append(f"write {write_status}")
+        flags = [f for f, on in (("blocked", res.get("guardrail_blocked")), ("quarantined", res.get("injection_quarantined"))) if on]
+        return {
+            "ts": r.get("ts"), "seq": r.get("seq"), "claim_id": r.get("claim_id") or res.get("claim_id"),
+            "trace_id": r.get("trace_id"), "brain": brain, "status": r.get("status"), "source": r.get("source"),
+            "queue": res.get("queue"), "verdict": res.get("coverage_verdict"), "payable_usd": res.get("payable_usd"),
+            "category": res.get("category"), "guardrail": "+".join(flags) or "clean",
+            "policy_ids": ", ".join(str(c) for c in (res.get("citations") or [])[:12]),
+            "calls": int(t.get("calls") or 0), "input_tokens": int(t.get("input_tokens") or 0),
+            "output_tokens": int(t.get("output_tokens") or 0), "total_tokens": int(t.get("total_tokens") or 0),
+            "cost_usd": self._cost(brain, t), "duration_ms": r.get("duration_ms"), "steps": len(steps),
+            "write_status": write_status, "result_id": result_id, "rerun": bool(r.get("rerun")),
+            "failed": bool(why), "failure": "; ".join(why), "_steps": steps,
+        }
+
+    def _rollback(self, run: dict[str, Any], newest: dict[str, str | None]) -> tuple[str, str]:
+        """(state, command). A result can only be rolled back if the run failed and a result was actually recorded."""
+        if not run["failed"]:
+            return "-", ""
+        rid = run["result_id"]
+        if run["write_status"] not in ("recorded", "replayed") or not rid:
+            return "nothing recorded", ""
+        if rid in self._voided:
+            return "voided", ""
+        if newest.get(run["claim_id"]) != rid:
+            return "superseded", ""
+        reason = _SAFE_CMD.sub("", "agent run failed: " + run["failure"])[:200].strip()
+        return "available", (f'python labs/void_result.py --claim {run["claim_id"]} --result-id {rid} --reason "{reason}" --yes')
+
+    def _rows(self, claim: str = "", status: str = "all", limit: int = 100, trace_id: str = "", rollback: str = "") -> list[dict[str, Any]]:
+        """Run rows, newest first. ``claim`` is one id or a comma list ('' or 'All' = every claim)."""
+        self.refresh()
+        wanted = {c.strip() for c in claim.split(",") if c.strip() and c.strip().lower() not in ("all", "$__all")}
+        with self._lock:
+            runs = list(self._runs)
+            newest: dict[str, str | None] = {}
+            for run in runs:  # oldest first, so the last recorded result per claim wins
+                if run["write_status"] in ("recorded", "replayed") and run["result_id"]:
+                    newest[run["claim_id"]] = run["result_id"]
+            out = []
+            for run in reversed(runs):
+                if wanted and run["claim_id"] not in wanted:
+                    continue
+                if trace_id and run["trace_id"] != trace_id:
+                    continue
+                if status == "failed" and not run["failed"]:
+                    continue
+                if status == "ok" and run["failed"]:
+                    continue
+                state, cmd = self._rollback(run, newest)
+                if rollback and state != rollback:
+                    continue
+                row = {k: v for k, v in run.items() if k != "_steps"}
+                row.update(rollback=state, rollback_command=cmd)
+                out.append(row)
+                if len(out) >= max(1, min(limit, MAX_ROWS)):
+                    break
+            return out
+
+    def runs(self, claim: str = "", status: str = "all", limit: int = 100, trace_id: str = "") -> list[dict[str, Any]]:
+        return self._rows(claim, status, limit, trace_id)
+
+    def failures(self, claim: str = "", limit: int = 100, rollback: str = "") -> list[dict[str, Any]]:
+        """Failed runs. ``rollback`` keeps one state: available, voided, superseded or 'nothing recorded'."""
+        return self._rows(claim, "failed", limit, rollback=rollback)
+
+    def steps(self, trace_id: str = "") -> list[dict[str, Any]]:
+        """Every step of one run, in order, with tokens, cost, outcome, the guardrail's reason and the policy ids cited."""
+        self.refresh()
+        with self._lock:
+            run = next((r for r in reversed(self._runs) if r["trace_id"] == trace_id), None) if trace_id else (self._runs[-1] if self._runs else None)
+            if run is None:
+                return []
+            out = []
+            for i, s in enumerate(run["_steps"], 1):
+                tok = s.get("tokens") or {}
+                out.append({
+                    "n": i, "claim_id": run["claim_id"], "trace_id": run["trace_id"], "step": s.get("step"), "kind": s.get("kind"),
+                    "depth": s.get("depth"), "ms": s.get("ms"), "outcome": s.get("outcome") or "",
+                    "reason": s.get("reason") or "", "policy_ids": ", ".join(str(x) for x in (s.get("policy_ids") or [])),
+                    "calls": int(tok.get("calls") or 0), "input_tokens": int(tok.get("input_tokens") or 0),
+                    "output_tokens": int(tok.get("output_tokens") or 0),
+                    "cost_usd": self._cost(run["brain"], tok) if tok else 0.0, "result_id": s.get("result_id") or "",
+                })
+            return out
+
+    def guardrails(self, claim: str = "", limit: int = 100, outcome: str = "") -> list[dict[str, Any]]:
+        """Every guardrail and tripwire result across runs: what it decided, why, and the policy ids it cited."""
+        self.refresh()
+        wanted = {c.strip() for c in claim.split(",") if c.strip() and c.strip().lower() not in ("all", "$__all")}
+        with self._lock:
+            out = []
+            for run in reversed(self._runs):
+                if wanted and run["claim_id"] not in wanted:
+                    continue
+                for s in run["_steps"]:
+                    if s.get("kind") != "guardrail" or (outcome and s.get("outcome") != outcome):
+                        continue
+                    out.append({"ts": run["ts"], "claim_id": run["claim_id"], "trace_id": run["trace_id"], "guardrail": s.get("step"),
+                                "outcome": s.get("outcome") or "", "reason": s.get("reason") or "",
+                                "policy_ids": ", ".join(str(x) for x in (s.get("policy_ids") or [])), "queue": run["queue"]})
+                    if len(out) >= max(1, min(limit, MAX_ROWS)):
+                        return out
+            return out
 
     def refresh(self) -> None:
         with self._lock:
@@ -245,8 +388,18 @@ def make_handler(am: AuditMetrics):
 
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
+            q = {k: v[-1] for k, v in parse_qs(urlparse(self.path).query).items()}
+            limit = int(q["limit"]) if q.get("limit", "").isdigit() else 100
+            json_routes = {
+                "/runs": lambda: am.runs(q.get("claim", ""), q.get("status", "all"), limit, q.get("trace_id", "")),
+                "/failures": lambda: am.failures(q.get("claim", ""), limit, q.get("rollback", "")),
+                "/steps": lambda: am.steps(q.get("trace_id", "")),
+                "/guardrails": lambda: am.guardrails(q.get("claim", ""), limit, q.get("outcome", "")),
+            }
             if path == "/metrics":
                 body, ctype, status = am.render().encode(), CONTENT_TYPE, 200
+            elif path in json_routes:
+                body, ctype, status = json.dumps(json_routes[path](), ensure_ascii=True).encode(), "application/json", 200
             elif path == "/healthz":
                 body, ctype, status = b"ok\n", "text/plain", 200
             else:

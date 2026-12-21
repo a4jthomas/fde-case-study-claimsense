@@ -59,6 +59,13 @@ Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 - **Owner:** Forgepoint FDE team
 - **Revisit when:** Adjusters need a screen to review the handoff queues
 
+## 2026-12-21 - Claim drill-down reads JSON from the exporter; rollback stays a command
+- **Decision:** The per-claim, per-step dashboard reads JSON routes on the agent exporter through Grafana's Infinity plugin. Claim ids never become Prometheus labels. Rolling back a failed claim is a command a person runs with their own key, not a Grafana button.
+- **Why:** Claim ids as metric labels would make an unbounded, claim-revealing series. A button would need a stored person key in Grafana, so any viewer could void a result.
+- **Alternatives considered:** Per-claim Prometheus labels (rejected: cardinality and exposure). A Grafana button holding a lead key (rejected: any viewer could use it).
+- **Owner:** Forgepoint FDE team
+- **Revisit when:** There is a real identity provider in front of Grafana, or an ops console that can ask a signed-in person to confirm a void. The Infinity plugin is a new download dependency (needs internet at first start).
+
 ## 2026-11-19 - Adverse and money-moving outcomes are always a human decision
 - **Decision:** The agent recommends. A denial, an SIU referral and any payment above the auto-approve limit go to a named human queue. Only a clean, covered, low-risk, fully documented claim up to $10,000 is auto-approved.
 - **Why:** A wrongly denied claim or a wrongly paid fraudulent claim costs money and trust, and an adverse decision usually carries regulatory obligations. On the seed data this auto-approves 1 of 20 claims, which is deliberately conservative.

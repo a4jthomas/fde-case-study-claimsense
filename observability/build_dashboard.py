@@ -259,7 +259,8 @@ def build() -> dict:
         "uid": "claimsense-ops", "title": "ClaimSense: operations", "tags": ["claimsense"], "timezone": "browser", "schemaVersion": 39, "version": 1,
         "editable": False, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-6h", "to": "now"},
         "description": "Service health, SLOs, access control, agent execution, safety signals, model usage and quality gates. Built by observability/build_dashboard.py.",
-        "templating": {"list": []}, "annotations": {"list": []}, "panels": _panels, "links": [],
+        "templating": {"list": []}, "annotations": {"list": []}, "panels": _panels,
+        "links": [{"title": "Claim drill-down", "type": "link", "icon": "dashboard", "url": "/d/claimsense-claims", "targetBlank": False}],
     }
 
 

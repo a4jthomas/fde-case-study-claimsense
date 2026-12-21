@@ -66,6 +66,7 @@ Body `{"result_id": "TR-...", "reason": "1 to 500 characters"}`, no other fields
 - **Nothing is deleted.** The result and the void both stay in `state.jsonl`. `GET triage-result` then answers `404` with a `voided` object (`result_id`, `voided_by`, `reason`, `at`) so the caller can tell a withdrawn result from none at all.
 - The caller names the result it reviewed. If a newer result exists, `409 RESULT_NOT_LATEST`; no active result, `404 NO_RESULT_TO_VOID`.
 - A claim a person has already decided is never touched: `409 HUMAN_DECISION_PRESENT`. The recommendation a decision was made on stays on the record.
+- `labs/void_result.py` also writes one agent-audit record (`operation: void_triage_result`, no reason text) so the claim drill-down dashboard can show the void. The API audit log stays the authoritative record.
 - The same void again is a replay (`replayed: true`, nothing written).
 - It bumps the claim `version`, so an agent holding the old version is refused with `409 STALE_VERSION` until it reads the claim again.
 - It retires the voided result's idempotency key. Re-running the agent on unchanged facts therefore writes a new result instead of replaying the voided one. The cost: a client that lost the response to its *original* write and retries it after the void also gets a new result.

@@ -304,15 +304,41 @@ class Handler(BaseHTTPRequestHandler):
 
         return self._send(404, {"error": "no such route"}, who)
 
+    _body: bytes | None = b""
+
+    def _slurp_body(self) -> None:
+        """Read the request body up front, before any early answer (401, 403, 405...).
+
+        Answering first and closing with the body unread makes Windows reset the connection, so the client sees a
+        ConnectionAbortedError instead of the answer. ``_body`` is None when the length is bad or over the limit: that
+        body is never read, the connection is closed after the answer, and a handler that needs a body answers 422.
+        """
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY_BYTES:
+            self._body = None
+            self.close_connection = True
+            return
+        self._body = self.rfile.read(length) if length else b""
+
     def _read_only(self) -> None:
+        self._slurp_body()
+        self._refuse_read_only()
+
+    def _refuse_read_only(self) -> None:
+        """405 for any method or path that is not a write the API offers (the body, if any, was already read)."""
         p = self._principal()
         if p is None:  # no valid key: refused as unauthenticated before the method is even considered
             return self._unauthorized()
         self._send(405, {"error": "read-only API"}, p["adjuster"])
 
-    do_POST = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _read_only
+    do_POST = do_DELETE = do_PATCH = do_OPTIONS = _read_only
+    do_HEAD = _read_only
 
     def do_PUT(self) -> None:  # noqa: N802  only the triage-result route is writable
+        self._slurp_body()
         path = urlparse(self.path).path.rstrip("/")
         if _DECISION.match(path):
             return self._put_decision(_DECISION.match(path).group(1))
@@ -320,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._put_void(_VOID.match(path).group(1))
         m = _TRIAGE.match(path)
         if not m:
-            return self._read_only()
+            return self._refuse_read_only()
         p = self._principal()
         if p is None:
             return self._unauthorized()
@@ -339,15 +365,10 @@ class Handler(BaseHTTPRequestHandler):
         if_match = self.headers.get("If-Match", "").strip().strip('"')
         if not if_match.isdigit():
             return self._error(422, "IF_MATCH_REQUIRED", "send If-Match: <the claim's version>", who)
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = -1
-        if length < 0 or length > MAX_BODY_BYTES:
-            self.close_connection = True  # do not read an oversized body
+        if self._body is None:  # too large or malformed length: it was not read
             return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
         try:
-            body = json.loads(self.rfile.read(length) or b"null")
+            body = json.loads(self._body or b"null")
         except (ValueError, UnicodeDecodeError):
             return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
         problems = validate(body, claim)
@@ -376,15 +397,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "claim not found"}, who)
         if not self._can_see(p, claim):
             return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = -1
-        if length < 0 or length > MAX_BODY_BYTES:
-            self.close_connection = True
+        if self._body is None:  # too large or malformed length: it was not read
             return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
         try:
-            body = json.loads(self.rfile.read(length) or b"null")
+            body = json.loads(self._body or b"null")
         except (ValueError, UnicodeDecodeError):
             return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
         rid, reason = (body.get("result_id"), body.get("reason")) if isinstance(body, dict) else (None, None)
@@ -414,15 +430,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "claim not found"}, who)
         if not self._can_see(p, claim):
             return self._send(403, {"error": "forbidden", "detail": "claim is not assigned to you"}, who)
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = -1
-        if length < 0 or length > MAX_BODY_BYTES:
-            self.close_connection = True
+        if self._body is None:  # too large or malformed length: it was not read
             return self._error(422, "BODY_TOO_LARGE", f"body must be 0 to {MAX_BODY_BYTES} bytes", who)
         try:
-            body = json.loads(self.rfile.read(length) or b"null")
+            body = json.loads(self._body or b"null")
         except (ValueError, UnicodeDecodeError):
             return self._error(422, "INVALID_JSON", "body is not valid JSON", who)
         if not isinstance(body, dict) or set(body) - {"decision", "note"} or body.get("decision") not in DECISIONS:

@@ -9,7 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 175 cases (20 real, generated boundary/evidence cases, adversarial incl. poisoned documents)
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # all unit tests: 287 agent + 87 API
+make test    # all unit tests: 323 agent + 90 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```

@@ -1,0 +1,12 @@
+apiVersion: 1
+datasources:
+  - name: Agent runs (JSON)
+    uid: claimsense-runs
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    editable: false
+    jsonData:
+      auth_method: none
+      # The only host this data source may call: the agent exporter, inside the compose network.
+      allowedHosts:
+        - http://agent-exporter:9108

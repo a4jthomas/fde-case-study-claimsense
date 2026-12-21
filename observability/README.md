@@ -83,6 +83,30 @@ cd ../..
 
 The dashboard is generated: edit `observability/build_dashboard.py` and run `make dashboard`. It is provisioned read-only, so changes made in the Grafana UI do not stick.
 
+## Claim drill-down: what the agent did on each claim
+
+A second dashboard, **ClaimSense: claim drill-down** (`/d/claimsense-claims`, linked from the first), follows each claim the agent triaged, step by step. It reads small JSON routes on the agent exporter through the Grafana Infinity plugin, not Prometheus, because claim ids must never become metric labels.
+
+| Row | What it shows |
+|---|---|
+| Overview | runs, failed runs, rollbacks available, tokens, estimated cost, tripwire blocks |
+| Runs | newest first: time, claim id, brain, status, queue, verdict, payable, tokens, cost, write status, trace id. Click a claim to select it |
+| Selected run | one row per pipeline step: task, outcome (passed, quarantined, blocked, grounded, error ...), the reason, **policy ids cited**, tokens in and out, cost and milliseconds |
+| Guardrails and tripwires | every guardrail and tripwire result with the reason and the policy ids it cited |
+| Failed runs and rollback | each failed run, whether it can still be rolled back, and the exact command |
+
+Type a claim id or a trace id into the two boxes at the top, or click a claim in the runs table. A **failed** run is one with a status other than ok, a guardrail block, a degraded model, failed checks, or a write that was not recorded.
+
+**Rollback is a command, not a button.** A button in Grafana would need a stored person key, and then any viewer could void a result. The failed-runs table instead shows one of: `available` (with the command `python labs/void_result.py --claim ... --result-id ... --reason "..." --yes`), `voided`, `superseded` (a newer result exists), or `nothing recorded`. Run the command with your own `CLAIMSENSE_API_KEY` (an adjuster on that claim, or a lead). Without `--yes` it is a dry run. Only that script writes the audit record the dashboard reads, so a void made some other way shows as `available` until the helper is used; the API's own audit log stays authoritative.
+
+**Where the numbers come from.** Each pipeline step records its outcome, reason, cited policy ids and the model tokens it used in the agent audit log. Cost is worked out when the page loads from `model_prices.json`; a model without a price shows no cost, never a guess. The mock brain uses no tokens.
+
+**Limits.**
+- Shows the newest 500 runs, whatever the time-range picker says.
+- The exporter JSON routes carry claim ids and have no authentication, so the exporter port stays unpublished (a test checks that). Do not publish it.
+- The Infinity plugin (3.11.1) is downloaded from grafana.com when Grafana first starts, so that needs internet. It is the newest version that works with the pinned Grafana 11.6.0.
+- The dashboard was checked on a throwaway Grafana with the same provisioning; the generated admin login was not used.
+
 ## Service-level objectives and alerts
 
 **These targets are proposals.** Nothing in the charter sets them, so agree them with the client and change them in `prometheus/rules.yml` and at the top of `build_dashboard.py`.
@@ -169,7 +193,7 @@ The cost is **an estimate**: the tokens in each audit record times the list pric
 - **Agent metrics need the audit log on the same host.** The exporter reads `./audit`. An agent running elsewhere is invisible to it unless that log is copied or mounted.
 - **Counts follow the log.** The exporter rebuilds its totals from the audit log, so deleting or rotating the log resets them.
 - **No alert delivery** (no Alertmanager) and no log or trace viewer. Per-run step timings are in the dashboard as histograms and in each audit record; a full trace viewer would need OpenTelemetry.
-- **No rollback.** This stack watches the system; it does not change it. Rolling back is a separate piece of work.
+- **Rollback is limited to agent results.** A person can void a bad triage result (see the claim drill-down). Rolling back a deployment or the monitoring config is not built.
 - **The AWS deployment** in `deploy/aws/` does not include this profile yet.
 
 ## Troubleshooting

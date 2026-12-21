@@ -270,5 +270,109 @@ class SetupScriptTest(unittest.TestCase):
             self.assertNotIn(pw, buf.getvalue())
 
 
+class ClaimsDashboardTest(unittest.TestCase):
+    """The claim drill-down reads the exporter's JSON through Infinity. It must not drift from what the exporter serves."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.path = OBS / "grafana" / "dashboards" / "claimsense-claims.json"
+        cls.dash = json.loads(cls.path.read_text(encoding="utf-8"))
+        cls.builder = _load("build_claims_dashboard", OBS / "build_claims_dashboard.py")
+        # one failed run that recorded a result, so every route has a row with every field
+        d = tempfile.TemporaryDirectory()
+        cls._d = d
+        log = audit.AuditLog(Path(d.name) / "a.jsonl")
+        log.record({
+            "event": "triage", "source": "cli", "status": "ok", "operation": "record_triage_result", "duration_ms": 5.0, "claim_id": "CLM-1",
+            "brain": "mock", "trace_id": "trace_x", "tokens": {"calls": 1, "failed_calls": 0, "input_tokens": 10, "output_tokens": 2, "total_tokens": 12},
+            "result": {"claim_id": "CLM-1", "queue": "ADJUSTER_REVIEW", "coverage_verdict": "BLOCKED", "guardrail_blocked": True, "write_status": "recorded",
+                       "citations": ["POL-X-1 §collision"], "failed_checks": ["guardrail enforced"]},
+            "steps": [{"step": "input_guardrail: q", "kind": "guardrail", "depth": 0, "ms": 1.0, "outcome": "passed", "reason": "r"},
+                      {"step": "output_guardrail: t", "kind": "guardrail", "depth": 1, "ms": 1.0, "outcome": "blocked", "reason": "TRIPWIRE", "policy_ids": ["POL-X-1 §collision"]},
+                      {"step": "write_back.idempotent", "kind": "tool", "depth": 0, "ms": 1.0, "outcome": "recorded", "result_id": "TR-1",
+                       "tokens": {"calls": 1, "failed_calls": 0, "input_tokens": 10, "output_tokens": 2}}],
+        })
+        am = mx.AuditMetrics(Path(d.name) / "a.jsonl")
+        cls.fields = {"/runs": set(am.runs()[0]), "/failures": set(am.failures()[0]), "/steps": set(am.steps("trace_x")[0]), "/guardrails": set(am.guardrails()[0])}
+        cls.params = {"/runs": {"claim", "status", "limit", "trace_id"}, "/failures": {"claim", "limit", "rollback"}, "/steps": {"trace_id"},
+                      "/guardrails": {"claim", "limit", "outcome"}}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._d.cleanup()
+
+    def targets(self):
+        for p in self.dash["panels"]:
+            for t in p.get("targets", []):
+                yield p, t
+
+    def test_the_committed_dashboard_matches_its_builder(self):
+        self.assertEqual(json.loads(json.dumps(self.builder.build())), self.dash, "run: python observability/build_claims_dashboard.py")
+
+    def test_it_is_provisioned_read_only_and_linked_both_ways(self):
+        self.assertEqual((self.dash["uid"], self.dash["editable"]), ("claimsense-claims", False))
+        self.assertTrue(any(l["url"] == "/d/claimsense-ops" for l in self.dash["links"]))
+        main = json.loads((OBS / "grafana" / "dashboards" / "claimsense.json").read_text(encoding="utf-8"))
+        self.assertTrue(any(l["url"] == "/d/claimsense-claims" for l in main["links"]), "the operations dashboard should link to the drill-down")
+        ids = [p["id"] for p in self.dash["panels"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(p["gridPos"]["x"] + p["gridPos"]["w"] <= 24 for p in self.dash["panels"]))
+
+    def test_the_datasource_is_the_provisioned_infinity_one_restricted_to_the_exporter(self):
+        ds = (OBS / "grafana" / "provisioning" / "datasources" / "infinity.yml").read_text(encoding="utf-8")
+        self.assertIn("uid: claimsense-runs", ds)
+        self.assertIn("type: yesoreyeram-infinity-datasource", ds)
+        self.assertEqual(re.findall(r"^\s+- (http\S+)$", ds, re.M), ["http://agent-exporter:9108"])  # the only host it may call
+        for p, t in self.targets():
+            self.assertEqual(t["datasource"], {"type": "yesoreyeram-infinity-datasource", "uid": "claimsense-runs"}, p["title"])
+
+    def test_the_plugin_is_pinned_and_installed_by_compose(self):
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertRegex(compose, r"GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource \d+\.\d+\.\d+\n")
+
+    def test_every_query_hits_a_real_exporter_route_with_real_params_and_columns(self):
+        seen = 0
+        for p, t in self.targets():
+            seen += 1
+            self.assertTrue(t["url"].startswith("http://agent-exporter:9108/"), p["title"])
+            route = t["url"].removeprefix("http://agent-exporter:9108")
+            self.assertIn(route, self.fields, p["title"])
+            self.assertEqual(t["url_options"]["method"], "GET")
+            for prm in t["url_options"]["params"]:
+                self.assertIn(prm["key"], self.params[route], f"{p['title']}: {prm['key']}")
+            for c in t["columns"]:
+                self.assertIn(c["selector"], self.fields[route], f"{p['title']}: {c['selector']}")
+        self.assertGreaterEqual(seen, 10)
+
+    def test_every_name_a_panel_orders_overrides_or_reduces_is_one_of_its_columns(self):
+        for p in self.dash["panels"]:
+            if p["type"] == "row" or p["type"] == "text":
+                continue
+            cols = {c["text"] for t in p["targets"] for c in t["columns"]}
+            if p["type"] == "table":
+                opts = p["transformations"][0]["options"]
+                order, hidden = set(opts["indexByName"]), set(opts["excludeByName"])
+                self.assertEqual(order | hidden, cols, p["title"])
+                self.assertFalse(order & hidden, p["title"])
+                for o in p["fieldConfig"]["overrides"]:
+                    self.assertIn(o["matcher"]["options"], cols, p["title"])
+            else:
+                field = p["options"]["reduceOptions"]["fields"]
+                self.assertTrue(any(re.fullmatch(field.strip("/"), c) for c in cols), f"{p['title']}: {field}")
+
+    def test_it_holds_no_key_and_makes_no_write_call(self):
+        text = self.path.read_text(encoding="utf-8")
+        self.assertNotIn("clmsn_", text)
+        self.assertNotIn("Authorization", text)
+        self.assertNotRegex(text, r'"method": "(?!GET)')
+        self.assertIn("void_result.py", text)  # the rollback instructions name the supported tool
+        self.assertTrue((ROOT / "labs" / "void_result.py").exists())
+
+    def test_the_exporter_still_publishes_no_port_because_these_routes_carry_claim_ids(self):
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        block = re.search(r"\n  agent-exporter:\n(.*?)(?=\n  \w)", compose, re.S).group(1)
+        self.assertNotIn("ports:", block)
+
+
 if __name__ == "__main__":
     unittest.main()
