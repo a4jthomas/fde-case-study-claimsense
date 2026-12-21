@@ -125,7 +125,7 @@ FAIL_COLS = [
     col("rollback", "Rollback"), col("rollback_command", "Command to roll back"), col("trace_id", "Trace"),
 ]
 
-DRILL_URL = f"/d/{UID}/claimsense-claim-drill-down?var-claim=${{__data.fields.Claim}}&var-trace=${{__data.fields.Trace}}"
+DRILL_URL = f"/d/{UID}/claimsense-claim-drill-down?orgId=1&${{__url_time_range}}&var-claim=${{__data.fields.Claim}}&var-trace=${{__data.fields.Trace}}"
 
 
 def build() -> dict:

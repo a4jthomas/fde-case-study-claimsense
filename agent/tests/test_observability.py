@@ -360,6 +360,18 @@ class ClaimsDashboardTest(unittest.TestCase):
                 field = p["options"]["reduceOptions"]["fields"]
                 self.assertTrue(any(re.fullmatch(field.strip("/"), c) for c in cols), f"{p['title']}: {field}")
 
+    def test_a_clicked_claim_keeps_the_time_range_and_org_so_the_overview_filters_at_once(self):
+        # Without these, Grafana applies the link as a slow in-app navigation and the overview stats lag behind the claim
+        # filter by 15 seconds or more (seen in a browser). Typing the claim, or loading the same URL fresh, was instant.
+        links = [lk["url"] for p in self.dash["panels"] for o in p.get("fieldConfig", {}).get("overrides", [])
+                 for prop in o.get("properties", []) if prop.get("id") == "links" for lk in prop["value"]]
+        self.assertTrue(links, "no claim data link found")
+        for url in links:
+            self.assertIn("orgId=1", url)
+            self.assertIn("${__url_time_range}", url)
+            self.assertIn("var-claim=", url)
+            self.assertIn("var-trace=", url)
+
     def test_it_holds_no_key_and_makes_no_write_call(self):
         text = self.path.read_text(encoding="utf-8")
         self.assertNotIn("clmsn_", text)

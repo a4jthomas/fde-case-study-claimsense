@@ -1264,7 +1264,7 @@
                 "value": [
                   {
                     "title": "Drill into this run",
-                    "url": "/d/claimsense-claims/claimsense-claim-drill-down?var-claim=${__data.fields.Claim}&var-trace=${__data.fields.Trace}",
+                    "url": "/d/claimsense-claims/claimsense-claim-drill-down?orgId=1&${__url_time_range}&var-claim=${__data.fields.Claim}&var-trace=${__data.fields.Trace}",
                     "targetBlank": false
                   }
                 ]
