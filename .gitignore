@@ -33,6 +33,7 @@ deploy/aws/iam/*.rendered.json
 
 # promptfoo grader (evals/promptfoo): installed packages, its local state and its result files
 evals/promptfoo/node_modules/
+docs/handover/tools/node_modules/
 evals/promptfoo/.promptfoo/
 evals/promptfoo/out/
 evals/promptfoo/out-*.json

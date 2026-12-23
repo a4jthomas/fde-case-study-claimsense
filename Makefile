@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help observe observe-down dashboard agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -35,6 +35,9 @@ observe: ## start Prometheus + Grafana (needs Docker and `docker compose up -d -
 
 observe-down: ## stop Prometheus, Grafana and the agent exporter (keeps their data volumes)
 	docker compose --profile observability stop prometheus grafana agent-exporter
+
+handover-docx: ## rebuild the Word copies of the handover pack (docs/handover/word) from the markdown
+	cd docs/handover/tools && npm ci && node md_to_docx.js
 
 dashboard: ## rebuild both Grafana dashboards (claimsense.json, claimsense-claims.json) from their builders
 	$(PY) observability/build_dashboard.py

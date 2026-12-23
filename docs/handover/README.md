@@ -42,6 +42,10 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 | AWS deployment | files written and checked on a laptop, **never run on AWS** | [deploy/aws/README.md](../../deploy/aws/README.md) |
 | Dashboards | every query returns data on a throwaway Grafana; **not seen in your Grafana** | [03-observability-guide.md](03-observability-guide.md) |
 
+## Word copies
+
+[word/](word/) has each document above as a Word file (`00-Handover-Index.docx` to `06-Acceptance-Checklist.docx`), for people who work in Word. Keep the files in one folder so the links between them work. The markdown is the source: after editing it, rebuild the Word files with `make handover-docx` (or `cd docs/handover/tools && npm ci && node md_to_docx.js`). Needs Node.js 18 or later.
+
 ## Where everything else is
 
 | Topic | Where |
