@@ -180,7 +180,8 @@ The thresholds are in `agent/src/claimsense_agent/rules.py`, with a plain-langua
 | Grafana dashboards empty | The exporter cannot read `./audit`, or nothing has been triaged. Run a triage and check `docker compose logs agent-exporter` |
 | Drill-down panels show an error | The Infinity plugin is missing: Grafana downloads it from grafana.com on first start, which needs internet. Check `docker compose logs grafana` |
 | Audit write fails (exit code 6, or the MCP tool withholds its result) | The log is on a read-only or full disk. The system fails closed on purpose: it does not act when it cannot record |
-| `web` build killed on AWS | The server is too small; use `t3.medium` or larger |
+| `web` build killed on AWS | The server is too small; use 4 GB or more (`t2.medium` or `t3.medium`) |
+| `AccessDenied` or `UnauthorizedOperation` on AWS | The AWS user lacks permission, or the instance type or Region is not allowed for the account. Send the AWS administrator [deploy/aws/ADMIN-REQUEST.md](../../deploy/aws/ADMIN-REQUEST.md) and apply the policies in [deploy/aws/iam/](../../deploy/aws/iam/) |
 
 The AWS-specific table is in [deploy/aws/README.md](../../deploy/aws/README.md#if-something-fails).
 

@@ -12,12 +12,15 @@ internet ──443──> Caddy (HTTPS) ──> console (Next.js) ──> API (P
 
 **What you need first** (ask your AWS administrator if your account does not allow these): create EC2 instances, security groups and Elastic IPs; create IAM roles and instance profiles; and use Bedrock model access. Without them, steps 2 to 5 fail with `AccessDenied`.
 
+**Permissions:** two ready-made IAM policies are in [iam/](iam/), with a note to hand to your administrator in [ADMIN-REQUEST.md](ADMIN-REQUEST.md). See [Permissions needed](#permissions-needed) below. When this was tried with the cohort account that was available, Bedrock was denied and EC2 was limited to us-east-1 and a short list of instance types, so the choices below are set to fit that.
+
 ## Choices to make once
 
 | Choice | Recommendation |
 |---|---|
-| Region | Use one Region for the server and for Bedrock, for example `us-east-1`. The model must be enabled for your account in it. |
-| Server size | `t3.medium` (4 GB). The console build runs out of memory on 2 GB. Check current pricing for your Region. Stop the instance when you are not using it. |
+| Region | Use one Region for the server and for Bedrock. This runbook uses `us-east-1`, which is also the only Region the cohort account allows for EC2. The model must be enabled for your account in it. |
+| Server size | `t2.medium` (4 GB). The console build runs out of memory on 2 GB. `t3.medium` is similar and cheaper, but the cohort account only allows the `t2` sizes (`t2.micro`, `t2.medium`, `t2.xlarge`) and a few `m4` ones, so use it only if your account allows it. Check current pricing for your Region. Stop the instance when you are not using it. |
+| Disk | 30 GB gp3 (set in step 4). The cohort account caps volumes at 100 GB. |
 | Address | A domain you own is best: point an `A` record at the server's Elastic IP. With no domain, `<ip with dashes>.nip.io` works (for example `203-0-113-10.nip.io`) but its certificates are shared with everyone else using nip.io and can hit Let's Encrypt rate limits. |
 | Real data | These are synthetic claims. Do not load real claimant data until you have reviewed access, retention and the Bedrock data terms for your organisation. |
 
@@ -64,7 +67,7 @@ aws ec2 authorize-security-group-ingress --region $REGION --group-id $SG --proto
 ```powershell
 $AMI = aws ssm get-parameter --region $REGION --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text
 
-$INSTANCE = aws ec2 run-instances --region $REGION --image-id $AMI --instance-type t3.medium --iam-instance-profile Name=claimsense-server --security-group-ids $SG --metadata-options "HttpTokens=required,HttpPutResponseHopLimit=2,HttpEndpoint=enabled" --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3}" --user-data file://deploy/aws/ec2-user-data.sh --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=claimsense}]" --query "Instances[0].InstanceId" --output text
+$INSTANCE = aws ec2 run-instances --region $REGION --image-id $AMI --instance-type t2.medium --iam-instance-profile Name=claimsense-server --security-group-ids $SG --metadata-options "HttpTokens=required,HttpPutResponseHopLimit=2,HttpEndpoint=enabled" --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3}" --user-data file://deploy/aws/ec2-user-data.sh --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=claimsense}]" --query "Instances[0].InstanceId" --output text
 $INSTANCE
 ```
 
@@ -184,6 +187,21 @@ Back up `/data` before any update. It holds the key hashes, the API audit log an
 - **One server.** The API keeps state in files. Running two copies would split the audit log and results.
 - **Only Bedrock drafts text.** The verdict, queue and amount still come from the rules, and the citation tripwire still applies. The model sees claim text, which is why the default brain is the offline mock.
 
+## Permissions needed
+
+Your AWS user needs these to follow the steps above. Two policies are provided in [iam/](iam/). Replace `ACCOUNT_ID` with your account number before applying either one, and send [ADMIN-REQUEST.md](ADMIN-REQUEST.md) to whoever manages the account.
+
+| Policy file | Gives | Needed when |
+|---|---|---|
+| [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json) | Invoke Claude Haiku 4.5 on Bedrock and read the model catalogue | Your user has no Bedrock access, as with the cohort account. Required to run `bedrock_check.py` from your laptop |
+| [iam/deployer-policy.json](iam/deployer-policy.json) | Everything in steps 2 to 6 in `us-east-1`: EC2, security group, Elastic IP, the `claimsense-server` role and profile, the AMI lookup and Session Manager | Your user cannot already create these. The cohort account allows most of it already |
+
+Size limits: the Bedrock policy is about 520 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,080, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
+
+The deployer policy lets its holder put any permissions on the one role `claimsense-server` and pass it to a server, so give it only to someone you trust with that. A permissions boundary on the role narrows it. It cannot touch other roles or attach `AdministratorAccess`.
+
+These were checked with the IAM policy simulator only. They have not been applied to a real account, so a real call can still be refused for a reason the simulator cannot see, such as an existing deny. The server's own role policy, [iam/bedrock-invoke-policy.json](iam/bedrock-invoke-policy.json), is separate and is created in step 2.
+
 ## If something fails
 
 | Symptom | Likely cause and fix |
@@ -194,7 +212,11 @@ Back up `/data` before any update. It holds the key hashes, the API audit log an
 | `Unable to locate credentials` inside the agent container | The metadata hop limit is 1. Fix without relaunching: `aws ec2 modify-instance-metadata-options --region $REGION --instance-id $INSTANCE --http-put-response-hop-limit 2 --http-tokens required` |
 | Browser shows a certificate error or no page | The domain does not point at the Elastic IP yet, port 80 or 443 is closed, or Let's Encrypt is rate-limiting (common with nip.io). Check `dc logs caddy`. |
 | Sign-in loops back to the login page | You are on `http://` or a name Caddy has no certificate for. Use the `https://SITE_ADDRESS` exactly. |
-| `web` build killed or `npm` out of memory | The server is too small. Use `t3.medium` or larger. |
+| `web` build killed or `npm` out of memory | The server is too small. Use `t2.medium` (4 GB) or larger. |
+| `UnauthorizedOperation` on `run-instances` | The instance type or Region is not allowed for your account. The cohort account allows only `t2.micro`, `t2.medium`, `t2.xlarge` and a few `m4` sizes in `us-east-1`. Add `--dry-run` to test a type without launching. |
+| `UnauthorizedOperation` or `AccessDenied` on EC2 or `ssm get-parameter` in another Region | Your account allows EC2 and the AMI parameter only in `us-east-1`. Set `$REGION = "us-east-1"`. |
+| `AccessDeniedException` on `InvokeModel` when you run the check from your laptop, even though the model is enabled | Your own user has no Bedrock permission (the cohort account has none). Give your administrator [ADMIN-REQUEST.md](ADMIN-REQUEST.md). The server's role is separate and gets its Bedrock permission in step 2. |
+| `AccessDeniedException` on `ListFoundationModels` or `ListInferenceProfiles` | Same cause. To read the model ids you need the catalogue permission in [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json), or read the id from the Bedrock console. |
 | `docker: permission denied` | Log out of the shell and back in after the bootstrap, or prefix commands with `sudo`. |
 
 ## Clean up (stops all charges for these resources)
