@@ -1,53 +1,116 @@
-# Request to the AWS administrator: permissions to run ClaimSense with Bedrock
+# Request to the AWS administrator: allow Amazon Bedrock for the ClaimSense user
 
-ClaimSense is a claims triage demo. The agent drafts its wording with a Claude model on Amazon Bedrock, and the whole stack runs on one small EC2 server. Calling Bedrock and launching that server both failed with permission errors for the IAM user below. This note lists what failed and the smallest permissions that would fix it.
+**Summary.** Re-tested on 2026-12-27 in **us-east-1**, as you advised. Bedrock is still denied. One thing is missing: an **Allow for `bedrock:InvokeModel`** on the IAM user below. Nothing else about hosting ClaimSense on AWS is blocked, because the server was deployed and torn down successfully with the permissions the account already has. The inline policy to add is in the next section, ready to paste.
 
-Nothing in it has been applied. The two policies were checked with the IAM policy simulator only, so they have not been tried on a real launch or a real Bedrock call.
+IAM user: `ik_projectup_earaug_26cohort_g15`. Groups: `NL_DND_ik_adgenai_mar24cohort`, `NL_DND_DenySpotInstance`, `NL_DND_IK_SageMaker_Policy`, `NL_DND_SSO`. No permissions boundary.
 
-## What was tried and what AWS returned
+## What was tried and what AWS returned (us-east-1)
 
-Tested with the IAM user in the project's `aws.env` (member of the cohort group `NL_DND_ik_adgenai_mar24cohort`). Every call was read-only or an EC2 dry run, so nothing was created.
+| Call | Result |
+|---|---|
+| `bedrock-runtime:Converse` on Claude Haiku 4.5 (`us.anthropic.claude-haiku-4-5-20251001-v1:0`, the project default) | `AccessDeniedException` |
+| Same on Claude Sonnet 4.5, Amazon Nova Pro / Lite / Micro / Nova 2 Lite, Llama 3.3 70B, Llama 4 Maverick, DeepSeek R1, Qwen3 Next 80B | `AccessDeniedException` |
+| `bedrock:ListFoundationModels`, `bedrock:ListInferenceProfiles` | `AccessDeniedException` |
+| Amazon Nova Premier, older Claude 3.x and Sonnet 4 ids | `ResourceNotFoundException` (not available under those ids in this Region; it is not a permission problem) |
 
-| Call | Region | Result | Cause |
-|---|---|---|---|
-| `bedrock:InvokeModel`, Claude Haiku 4.5 (`us.anthropic.claude-haiku-4-5-20251001-v1:0`, the project default) | us-east-1, us-east-2 | `AccessDeniedException` | The cohort policy has no Bedrock statement, so Bedrock is an implicit deny |
-| `bedrock:InvokeModel`, Amazon Nova | us-east-1, us-east-2 | `AccessDeniedException` | Same |
-| `bedrock:ListFoundationModels`, `ListInferenceProfiles` | us-east-1 | `AccessDeniedException` | Same |
-| `bedrock:InvokeModel`, older Claude 3.x, Haiku 3.5, Titan, Llama | us-east-1 | `ResourceNotFoundException` (Titan in us-east-2: `ValidationException`) | Model ID not available or not enabled for the account. The permission check comes first, so this does not prove access |
-| `ec2:DescribeInstances` | us-east-2 | `UnauthorizedOperation` | The cohort policy allows EC2 in us-east-1 only |
-| `ssm:GetParameter` (Ubuntu AMI id) | us-east-2 | `AccessDenied` | Same Region limit. It works in us-east-1 |
-| `ec2:RunInstances` dry run, `t3.medium` | us-east-1 | `UnauthorizedOperation` | The cohort policy allows only certain instance types, and `t3.medium` is not one of them |
-| `ec2:RunInstances` dry run, `t2.medium` | us-east-1 | `DryRunOperation` (would succeed) | `t2.medium` is on the allowed list |
-| `amplifygen3:ListApps` | us-east-1 | `AccessDenied` | No Amplify permission. Not needed for this project |
+Exact error for Haiku (request id `b0b12c92-a26e-4c08-b76d-71e5ac6469b2`):
 
-What the account already allows, so you do not need to grant it again: EC2 in us-east-1 for `t2.medium`, `t2.xlarge`, `t2.micro`, `m4.large`, `m4.xlarge` and the two `g4dn` types, with disks up to 100 GB; Systems Manager; IAM (role and instance-profile actions); and most other services in the cohort policy. Spot instances are denied for the group.
+> User: arn:aws:iam::ACCOUNT_ID:user/ik_projectup_earaug_26cohort_g15 is not authorized to perform: bedrock:InvokeModel on resource: arn:aws:bedrock:us-east-1:ACCOUNT_ID:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0 because **no identity-based policy allows** the bedrock:InvokeModel action
 
-## What is needed
+For Nova Lite (request id `587964af-f79e-419c-beea-5058539a7217`) the resource is `arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0`, with the same reason.
 
-**1. Bedrock (required).** Attach [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json) to the user or the cohort group. It allows invoking the Claude Haiku 4.5 models only (the foundation model and its US inference profile) and reading the model catalogue. It is about 520 characters, so it fits as a user inline policy (the limit is 2,048 characters of non-whitespace text per user).
+**What this tells you.** "No identity-based policy allows" means a missing Allow. It is not an explicit deny, and it is not a service control policy (those say so in the message). I read all five policies on the user and its four groups, and none has any Bedrock statement. The IAM policy simulator agrees: `implicitDeny` for `bedrock:InvokeModel`. So the Allow has to be added to this user, or to one of its groups. If it was added somewhere else, such as another user or a role, it does not reach this user.
 
-Two things this policy cannot do for you:
+## The fix: inline policy to add
 
-- **Model access.** The model has to be enabled for the account in the Bedrock console. If a call still fails after the policy is attached, the model is probably not enabled, or the inference profile id differs. Read the exact id from the console.
-- **Another model.** If you want a different model, change the two `Resource` lines to match it. Keep them narrow.
+IAM console: **Users, ik_projectup_earaug_26cohort_g15, Add permissions, Create inline policy, JSON.** Replace `ACCOUNT_ID` with the 12-digit account number. The same JSON is in `deploy/aws/iam/`.
 
-**2. Launching the server (only if the user may not already do it).** Attach [iam/deployer-policy.json](iam/deployer-policy.json). It allows, in us-east-1 only: EC2 launch, stop, terminate, tagging, security groups and Elastic IPs; reading the Ubuntu AMI id; opening a shell through Session Manager; creating and deleting one role and instance profile named `claimsense-server`; attaching only `AmazonSSMManagedInstanceCore` to it; and passing that role to EC2.
+**Option A: the one model the project uses (least privilege, about 515 characters, fits a user inline policy).** File: `deployer-bedrock-policy.json`.
 
-This policy is about 2,080 characters, which is over the per-user inline limit. Use a group inline policy (limit 5,120, shared with the cohort's existing one) or a customer-managed policy (limit 6,144).
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeClaimSenseModel",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-*",
+        "arn:aws:bedrock:*:ACCOUNT_ID:inference-profile/us.anthropic.claude-haiku-4-5-*"
+      ]
+    },
+    {
+      "Sid": "ReadModelCatalogue",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:ListFoundationModels",
+        "bedrock:GetFoundationModel",
+        "bedrock:ListInferenceProfiles",
+        "bedrock:GetInferenceProfile"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
 
-**3. Server size (optional).** The runbook uses `t2.medium` (2 vCPU, 4 GB), which the account already allows. If you would prefer `t3.medium`, add it to the instance-type list in the cohort policy. Anything under 4 GB runs out of memory when the console is built.
+**Option B: any Bedrock model, called from us-east-1 (use this if Haiku turns out not to be enabled and we need to try Nova, Llama, Qwen, DeepSeek and so on).** File: `deployer-bedrock-policy-any-model.json`.
 
-## Before applying
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeAnyBedrockModelFromUsEast1",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/*",
+        "arn:aws:bedrock:*:ACCOUNT_ID:inference-profile/*"
+      ],
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-1"}}
+    },
+    {
+      "Sid": "ReadModelCatalogue",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:ListFoundationModels",
+        "bedrock:GetFoundationModel",
+        "bedrock:ListInferenceProfiles",
+        "bedrock:GetInferenceProfile"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
 
-- Replace `ACCOUNT_ID` in both files with the AWS account number.
-- Review the privilege in policy 2. Its holder can put any permissions policy on the single role `claimsense-server` and pass it to a server. A permissions boundary on that role would narrow it. It cannot touch other roles, and it cannot attach `AdministratorAccess` or any managed policy other than the Session Manager one.
-- Policy 1 alone is enough to run the live Bedrock check from a laptop (`python agent/tools/bedrock_check.py`). The server role created by the runbook has its own, separate Bedrock permission, in [iam/bedrock-invoke-policy.json](iam/bedrock-invoke-policy.json).
+Both fit as a user inline policy (the limit is 2,048 characters of non-whitespace text). Option B is broader: it lets this user call any model, so scope it down once a model is chosen.
 
-## How it was checked
+## Things that can still block it after the permission is added
 
-Both policies were run through the IAM policy simulator with a placeholder account number:
+1. **Model enablement.** Anthropic models usually need a one-time use-case form per account (Bedrock console, model catalog or playground, first use). A third-party model may also need a Marketplace subscription, depending on how the account is set up. The user cannot do this without extra Bedrock and Marketplace permissions, so the admin may need to do it once. The message to look for is `AccessDeniedException` mentioning a model-access or Marketplace subscription, not "no identity-based policy".
+2. **A Region restriction in the organization.** The `us.` profiles (including Haiku 4.5) send requests to other US Regions, such as us-east-2 and us-west-2, as well as us-east-1. If a service control policy allows only us-east-1, they fail with "explicit deny in a service control policy". Either allow Bedrock in those Regions, or tell us. As a fallback we can use an in-Region model such as `amazon.nova-lite-v1:0`, which needs only us-east-1.
+3. **Model not offered in us-east-1.** Some of the models on the original list are not available under the ids we tried (Nova Premier returned `ResourceNotFoundException`). If you know which ids your account can use, tell us the exact id.
+4. **The server's own role.** The deployment creates a second identity, the EC2 role `claimsense-server`, which carries its own inline Bedrock policy (`deploy/aws/iam/bedrock-invoke-policy.json`, created by the runbook). The user's policy does not give the server access. If your organization restricts roles with a permissions boundary or service control policy, it must allow `bedrock:InvokeModel` for that role too.
 
-- **Bedrock policy:** allows `InvokeModel` on the Haiku 4.5 inference profile and foundation model, and denies other models such as Nova.
-- **Deployer policy:** allows the EC2 actions in us-east-1 and denies them in us-east-2; allows the IAM actions only on `claimsense-server` and denies another role; allows `PassRole` to EC2 and denies it to Lambda; allows attaching `AmazonSSMManagedInstanceCore` and denies `AdministratorAccess`; allows reading the AMI parameter and starting a Session Manager session.
+## Hosting on AWS: what is already confirmed
 
-The simulator does not model the existing cohort policy or its denies, so a real call can still be refused for a reason not listed here. Re-run the failing step and read the error.
+The stack was deployed on 2026-12-27 to **us-east-1** with the permissions this account already has, then fully torn down. No further permission is needed for the hosting itself, so the earlier deployer policy (`deployer-policy.json`) is not required for this account.
+
+- **Server:** one `t2.medium` (4 GB), Ubuntu 24.04, 30 GB gp3 disk, on the default VPC. `t3.medium` is not on the cohort's allowed list. Anything under 4 GB runs out of memory building the console.
+- **Network:** one security group allowing inbound 80 and 443 only, and one Elastic IP. No SSH.
+- **Identity:** an IAM role and instance profile, `claimsense-server`, with the Session Manager managed policy (`AmazonSSMManagedInstanceCore`) and the Bedrock inline policy above. The metadata option `HttpPutResponseHopLimit=2` lets containers use the role.
+- **Access and delivery:** Systems Manager Run Command, and a temporary private S3 bucket for the code bundle, deleted afterwards.
+- **Outbound:** the server needs internet access to Docker Hub, Docker's apt repository, GitHub and Let's Encrypt, and, once Bedrock works, to `bedrock-runtime.us-east-1.amazonaws.com`.
+- **Result:** the images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, and all 20 demo claims were triaged through the API with the offline brain. Only the Bedrock call was missing.
+- **Cost:** the server, disk and Elastic IP are billed while they exist. Teardown removes them. Bedrock charges per token and a full live check of the 175-case golden set is expected to cost a few tens of cents.
+
+## What we need back
+
+1. Confirmation that an Allow was added to this user or one of its groups, and which of Option A or B.
+2. If model enablement or a Marketplace subscription is needed, that it was done, and the model id that works in us-east-1.
+3. Whether a service control policy limits Regions.
+
+We will then rerun `python agent/tools/bedrock_check.py` and redeploy.

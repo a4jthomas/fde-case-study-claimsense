@@ -194,9 +194,10 @@ Your AWS user needs these to follow the steps above. Two policies are provided i
 | Policy file | Gives | Needed when |
 |---|---|---|
 | [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json) | Invoke Claude Haiku 4.5 on Bedrock and read the model catalogue | Your user has no Bedrock access, as with the cohort account. Required to run `bedrock_check.py` from your laptop |
+| [iam/deployer-bedrock-policy-any-model.json](iam/deployer-bedrock-policy-any-model.json) | The same, but for any Bedrock model called from us-east-1 | Haiku 4.5 is not enabled and you need to try another model (Nova, Llama, Qwen, DeepSeek). Broader, so narrow it once a model is chosen |
 | [iam/deployer-policy.json](iam/deployer-policy.json) | Everything in steps 2 to 6 in `us-east-1`: EC2, security group, Elastic IP, the `claimsense-server` role and profile, the AMI lookup and Session Manager | Your user cannot already create these. The cohort account allows most of it already |
 
-Size limits: the Bedrock policy is about 520 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,080, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
+Size limits: each Bedrock policy is about 520 to 530 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,080, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
 
 The deployer policy lets its holder put any permissions on the one role `claimsense-server` and pass it to a server, so give it only to someone you trust with that. A permissions boundary on the role narrows it. It cannot touch other roles or attach `AdministratorAccess`.
 
