@@ -8,7 +8,7 @@ internet ──443──> Caddy (HTTPS) ──> console (Next.js) ──> API (P
                   agent (on demand) ──────────────────────────┘      agent ──> Amazon Bedrock (instance role)
 ```
 
-**Status of these files:** the compose file, the JSON policies and the shell scripts were checked for syntax on a laptop. Nothing here has been run on AWS, and the images have not been built from these files. Treat the first deploy as a trial, and read "If something fails" at the end.
+**Status of these files:** deployed once, on 2026-12-27, to a `t2.medium` in us-east-1 with the **offline brain** (`BRAIN=mock`). The images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, the console login page loaded over HTTPS, and `triage-all.sh` triaged all 20 demo claims through the API with an intact audit chain. **Bedrock has not been exercised on AWS**: the account that was available had no Bedrock permission (see [ADMIN-REQUEST.md](ADMIN-REQUEST.md)). The code was delivered as a tarball through a temporary S3 bucket and Systems Manager Run Command instead of the GitHub token in step 6, because no one was at a shell. That first deploy found one bug, in `triage-all.sh` (it triaged only one claim), now fixed. Read "If something fails" at the end.
 
 **What you need first** (ask your AWS administrator if your account does not allow these): create EC2 instances, security groups and Elastic IPs; create IAM roles and instance profiles; and use Bedrock model access. Without them, steps 2 to 5 fail with `AccessDenied`.
 

@@ -23,12 +23,12 @@ while IFS='=' read -r name key || [ -n "$name" ]; do
   case "$name" in ''|\#*) continue ;; esac
   [ -n "$key" ] || { echo "skipping $name: no key" >&2; continue; }
 
-  claims="$(CLAIMSENSE_API_KEY="$key" "${COMPOSE[@]}" run --rm -T -e CLAIMSENSE_API_KEY agent list --api | grep -E '^CLM-' || true)"
+  claims="$(CLAIMSENSE_API_KEY="$key" "${COMPOSE[@]}" run --rm -T -e CLAIMSENSE_API_KEY agent list --api </dev/null | grep -E '^CLM-' || true)"
   [ -n "$claims" ] || { echo "== $name: no claims visible (check the key)" >&2; failed=1; continue; }
 
   echo "== $name: $(echo "$claims" | wc -l | tr -d ' ') claims, brain=$BRAIN"
   while read -r claim; do
-    if CLAIMSENSE_API_KEY="$key" "${COMPOSE[@]}" run --rm -T -e CLAIMSENSE_API_KEY agent run --claim "$claim" --brain "$BRAIN" --api --write >/dev/null; then
+    if CLAIMSENSE_API_KEY="$key" "${COMPOSE[@]}" run --rm -T -e CLAIMSENSE_API_KEY agent run --claim "$claim" --brain "$BRAIN" --api --write >/dev/null </dev/null; then
       echo "   ok      $claim"
     else
       echo "   FAILED  $claim (exit $?)" >&2
@@ -37,6 +37,8 @@ while IFS='=' read -r name key || [ -n "$name" ]; do
   done <<< "$claims"
 done < "$KEYS_FILE"
 
+# docker compose run reads stdin, so every call in the loops above gets </dev/null. Without it the first call swallows
+# the rest of the keys file and the claims list, and only one claim is triaged.
 # The agent's own audit log must still be an intact chain.
 "${COMPOSE[@]}" run --rm -T agent audit verify || failed=1
 exit "$failed"
