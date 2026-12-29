@@ -8,7 +8,7 @@ internet ──443──> Caddy (HTTPS) ──> console (Next.js) ──> API (P
                   agent (on demand) ──────────────────────────┘      agent ──> Amazon Bedrock (instance role)
 ```
 
-**Status of these files:** deployed once, on 2026-12-27, to a `t2.medium` in us-east-1 with the **offline brain** (`BRAIN=mock`). The images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, the console login page loaded over HTTPS, and `triage-all.sh` triaged all 20 demo claims through the API with an intact audit chain. **Bedrock has not been exercised from the server.** On 2026-12-29 the same account's Bedrock access started working for Amazon Nova Pro and Nova Lite in us-east-1: from a laptop, the live golden gate passes 175 of 175 on both ([evidence/14-bedrock-nova-live.txt](../../evidence/14-bedrock-nova-live.txt)), and Nova Pro is now the default model. The server's own IAM role (a separate identity) has not yet called Bedrock, because the server was torn down before then (see [ADMIN-REQUEST.md](ADMIN-REQUEST.md)). The code was delivered as a tarball through a temporary S3 bucket and Systems Manager Run Command instead of the GitHub token in step 6, because no one was at a shell. That first deploy found one bug, in `triage-all.sh` (it triaged only one claim), now fixed. Read "If something fails" at the end.
+**Status of these files:** the observability add-on (step 10) was tested only on a laptop with this compose file under a separate project name: it has not run on a real server. The base stack was deployed once, on 2026-12-27, to a `t2.medium` in us-east-1 with the **offline brain** (`BRAIN=mock`). The images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, the console login page loaded over HTTPS, and `triage-all.sh` triaged all 20 demo claims through the API with an intact audit chain. **Bedrock has not been exercised from the server.** On 2026-12-29 the same account's Bedrock access started working for Amazon Nova Pro and Nova Lite in us-east-1: from a laptop, the live golden gate passes 175 of 175 on both ([evidence/14-bedrock-nova-live.txt](../../evidence/14-bedrock-nova-live.txt)), and Nova Pro is now the default model. The server's own IAM role (a separate identity) has not yet called Bedrock, because the server was torn down before then (see [ADMIN-REQUEST.md](ADMIN-REQUEST.md)). The code was delivered as a tarball through a temporary S3 bucket and Systems Manager Run Command instead of the GitHub token in step 6, because no one was at a shell. That first deploy found one bug, in `triage-all.sh` (it triaged only one claim), now fixed. Read "If something fails" at the end.
 
 **What you need first** (ask your AWS administrator if your account does not allow these): create EC2 instances, security groups and Elastic IPs; create IAM roles and instance profiles; and use Bedrock model access. Without them, steps 2 to 5 fail with `AccessDenied`.
 
@@ -169,6 +169,35 @@ To triage with the offline brain instead (no model calls, which is how the 2026-
 
 Reload the console as `lead`: all 20 claims should show a recommendation. The script ends by verifying the agent's audit chain.
 
+## 10. Turn on observability (optional)
+
+Adds Prometheus, Grafana and the agent exporter to the same server, with the two Grafana dashboards (operations and the per-claim drill-down) and the alert rules. It is opt-in: without `--profile observability` nothing changes. **Nothing is exposed to the internet:** Prometheus and Grafana listen on the server's own `127.0.0.1` only, and the exporter publishes no port at all (its JSON routes carry claim ids with no login). You reach Grafana through a Session Manager port forward.
+
+On the server, from the repo folder (after step 8, so the API is running):
+
+```bash
+python3 observability/setup.py --aws        # makes the Grafana password and a read-only observer key, then restarts the API
+dc --profile observability up -d --build
+dc --profile observability ps
+```
+
+`setup.py` writes two secrets under `observability/secrets/` (git-ignored, on the server only) and never prints them. The first start downloads the Grafana Infinity plugin from grafana.com, so the server needs internet.
+
+Read the Grafana password on the server: `cat observability/secrets/grafana/admin-password`. Then, from your laptop (needs the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) for the AWS CLI), forward the port and open <http://localhost:3300> (user `admin`):
+
+```powershell
+aws ssm start-session --region $REGION --target $INSTANCE --document-name AWS-StartPortForwardingSession --parameters "portNumber=3300,localPortNumber=3300"
+```
+
+For Prometheus, forward `9090` the same way. The agent dashboards fill in as agents run: `BRAIN=mock bash deploy/aws/triage-all.sh` is a quick way to put data on them.
+
+What to know:
+
+- **Memory.** `t2.medium` has 4 GB. The console build is the heaviest step, so start observability after step 7, and check `free -m`. If the server runs short, stop it (`dc --profile observability stop prometheus grafana agent-exporter`) or move to a larger size that your account allows.
+- **Where the data lives.** Prometheus keeps up to 30 days and at most 4 GB on the server's disk, and Grafana keeps its state in a volume. Terminating the instance deletes both.
+- **Alerts** only show in Prometheus and Grafana. Nothing sends an email or a page.
+- **Cost figures** in the dashboard are estimates, and a model with no price in `agent/src/claimsense_agent/model_prices.json` (Amazon Nova, for example) shows as unpriced.
+
 ## Operating it
 
 | Task | Command (on the server, from the repo folder) |
@@ -180,6 +209,7 @@ Reload the console as `lead`: all 20 claims should show a recommendation. The sc
 | Who did what (API) | `dc exec api tail -n 20 /data/audit.jsonl` |
 | Back up the data | `docker run --rm -v claimsense_claimsense-data:/data -v "$PWD":/backup alpine tar czf /backup/claimsense-data-$(date +%F).tgz -C /data .` |
 | Stop (keeps data) | `dc down` |
+| Observability up / down | `dc --profile observability up -d` / `dc --profile observability stop prometheus grafana agent-exporter` |
 
 Back up `/data` before any update. It holds the key hashes, the API audit log and every recorded triage result, and it exists only on this server's disk. Copy the backups off the server.
 
@@ -188,6 +218,7 @@ Back up `/data` before any update. It holds the key hashes, the API audit log an
 - **No AWS keys on the server.** The instance role supplies temporary credentials. Do not put an `aws.env` file, access keys or `~/.aws` credentials on the server or in an image.
 - **The API is private.** Only Caddy publishes ports. Do not add `ports:` to `api` or `web`.
 - **Demo keys are for the demo.** For real use, mint a key per person, and remove the demo seats from `/data/keys.json` (then `dc restart api`).
+- **Observability stays private.** Prometheus and Grafana publish on `127.0.0.1` only and the exporter publishes nothing. Do not change those to a public port: the exporter's routes carry claim ids with no login, and Grafana would then be an internet-facing admin page. A test checks the compose file.
 - **One server.** The API keeps state in files. Running two copies would split the audit log and results.
 - **Only Bedrock drafts text.** The verdict, queue and amount still come from the rules, and the citation tripwire still applies. The model sees claim text, which is why the default brain is the offline mock.
 
@@ -201,7 +232,7 @@ Your AWS user needs these to follow the steps above. Two policies are provided i
 | [iam/deployer-bedrock-policy-any-model.json](iam/deployer-bedrock-policy-any-model.json) | The same, but for any Bedrock model called from us-east-1 | You need to try other models (Claude, Llama, Qwen, DeepSeek). Broader, so narrow it once a model is chosen |
 | [iam/deployer-policy.json](iam/deployer-policy.json) | Everything in steps 2 to 6 in `us-east-1`: EC2, security group, Elastic IP, the `claimsense-server` role and profile, the AMI lookup and Session Manager | Your user cannot already create these. The cohort account allows most of it already |
 
-Size limits: each Bedrock policy is about 520 to 530 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,080, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
+Size limits: each Bedrock policy is about 520 to 530 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,150, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
 
 The deployer policy lets its holder put any permissions on the one role `claimsense-server` and pass it to a server, so give it only to someone you trust with that. A permissions boundary on the role narrows it. It cannot touch other roles or attach `AdministratorAccess`.
 
@@ -222,6 +253,10 @@ These were checked with the IAM policy simulator only. They have not been applie
 | `UnauthorizedOperation` or `AccessDenied` on EC2 or `ssm get-parameter` in another Region | Your account allows EC2 and the AMI parameter only in `us-east-1`. Set `$REGION = "us-east-1"`. |
 | `AccessDeniedException` on `InvokeModel` when you run the check from your laptop, even though the model is enabled | Your own user has no Bedrock permission (the cohort account has none). Give your administrator [ADMIN-REQUEST.md](ADMIN-REQUEST.md). The server's role is separate and gets its Bedrock permission in step 2. |
 | `AccessDeniedException` on `ListFoundationModels` or `ListInferenceProfiles` | Same cause. To read the model ids you need the catalogue permission in [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json), or read the id from the Bedrock console. |
+| Grafana's drill-down panels show an error | The Infinity plugin did not download: the first start needs internet. Check `dc logs grafana`, then `dc --profile observability restart grafana`. |
+| Prometheus shows the `api` target down or `401` | The observer key is missing or the API has not loaded it. Run `python3 observability/setup.py --aws` again, then `dc restart api`. |
+| `aws ssm start-session` port forward fails | The Session Manager plugin is not installed, or your user lacks `ssm:StartSession` on the `AWS-StartPortForwardingSession` document (included in `iam/deployer-policy.json`). |
+| Dashboards are empty | Nothing has been triaged yet, or the exporter cannot read the agent's audit log. Run `BRAIN=mock bash deploy/aws/triage-all.sh` and check `dc logs agent-exporter`. |
 | `docker: permission denied` | Log out of the shell and back in after the bootstrap, or prefix commands with `sudo`. |
 
 ## Clean up (stops all charges for these resources)

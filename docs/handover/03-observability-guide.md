@@ -11,7 +11,7 @@ docker compose --profile observability up -d
 Get-Content observability\secrets\grafana\admin-password
 ```
 
-- **Grafana:** <http://localhost:3300>, user `admin`, the password printed by the last command. It opens on **ClaimSense: operations**. Use the **Operations dashboard** and **Claim drill-down** links at the top to switch between the two.
+- **Grafana:** <http://localhost:3300>, user `admin`, the password printed by the last command. It opens on **ClaimSense: operations**. Use the **Operations dashboard** and **Claim drill-down** links at the top to switch between the two. On the AWS server the same dashboards run from the opt-in `observability` profile (step 10 of [deploy/aws/README.md](../../deploy/aws/README.md)); nothing is public, so reach Grafana with a Session Manager port forward to `localhost:3300`.
 - **Prometheus:** <http://localhost:9090>. The **Alerts** tab shows which alerts are firing and **Status > Targets** shows whether the API, the agent exporter and Prometheus itself are being scraped.
 
 Both ports are published to the local machine only. On a server, reach them through an SSH tunnel, not the internet.

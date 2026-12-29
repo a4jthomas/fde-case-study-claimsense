@@ -26,6 +26,8 @@ docker compose --profile observability up -d
 
 `setup.py` creates two secrets under `observability/secrets/` (git-ignored) and restarts the API so it knows the new key: a read-only **observer** key for Prometheus, and a random Grafana admin password. It never prints either one. `make observe` does all three steps.
 
+**On the AWS server** the same stack is an opt-in profile of `deploy/aws/docker-compose.prod.yml`: run `python3 observability/setup.py --aws`, then start it with `--profile observability`, and reach Grafana through a Session Manager port forward. Nothing is published to the internet. See step 10 of [deploy/aws/README.md](../deploy/aws/README.md). It was tested with that compose file on a laptop (targets up, all rules loaded, both dashboards and the plugin provisioned, agent data flowing through the shared volume) but not yet on a real server: [evidence/15](../evidence/15-aws-observability-compose-test.txt).
+
 Then open Grafana at <http://localhost:3300>. The user is `admin` and the password is in `observability/secrets/grafana/admin-password`:
 
 ```powershell

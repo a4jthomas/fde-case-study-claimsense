@@ -89,8 +89,73 @@ services:
         condition: service_healthy
     logging: *logging
 
+  # ---- Observability (opt-in): Prometheus + Grafana + the agent exporter. Start with --profile observability. ----
+  # Nothing here is reachable from the internet: Prometheus and Grafana publish on 127.0.0.1 only and the exporter
+  # publishes nothing (its JSON routes carry claim ids with no login). Reach Grafana with a Session Manager port
+  # forward (see deploy/aws/README.md). Create the two secrets first: python observability/setup.py --aws
+  agent-exporter:
+    profiles: ["observability"]
+    build:
+      context: ../..
+      dockerfile: docker/api.Dockerfile
+    image: claimsense-api:prod
+    command: ["python", "-m", "claimsense_agent", "metrics-exporter", "--host", "0.0.0.0", "--port", "9108", "--audit-file", "/audit/agent-audit.jsonl"]
+    volumes:
+      - agent-data:/audit:ro        # the agent's audit log, read-only
+    restart: unless-stopped
+    logging: *logging
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=4GB     # the server disk is 30 GB: keep the metrics from filling it
+    volumes:
+      - ../../observability/prometheus:/etc/prometheus:ro
+      - ../../observability/secrets/prometheus:/run/secrets:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+      agent-exporter:
+        condition: service_started
+    restart: unless-stopped
+    logging: *logging
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Downloaded from grafana.com the first time Grafana starts (the server needs internet then).
+      GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource 3.11.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/claimsense.json
+    volumes:
+      - ../../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ../../observability/secrets/grafana:/run/secrets:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3300}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    logging: *logging
+
 volumes:
   claimsense-data:
   agent-data:
+  prometheus-data:
+  grafana-data:
   caddy-data:
   caddy-config:

@@ -1,0 +1,20 @@
+Test of the observability profile in deploy/aws/docker-compose.prod.yml, 2026-12-29.
+Where: a laptop (Docker Desktop), NOT an AWS server. A throwaway copy of the working tree under the compose project name
+claimsense-awstest, host ports 3399 (Grafana) and 9099 (Prometheus), then removed with `down -v`.
+Commands: python observability/setup.py --aws ; docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env --profile observability up -d ;
+BRAIN=mock bash deploy/aws/triage-all.sh (alice and bob agent keys) ; checks against the Prometheus and Grafana APIs.
+
+setup.py --aws:      created the Grafana admin password and minted the observer key (neither printed), restarted the API
+triage-all.sh:       alice 6 claims ok, bob 3 claims ok, AUDIT OK: 20 records, chain intact
+Prometheus targets:  agent=up  api=up  prometheus=up
+Prometheus rules:    2 groups, 15 rules, 0 errors
+Agent data:          exporter /runs returned 9 runs from the agent-data volume (read-only mount); 11 agent operations counted
+API metrics:         9 triage writes counted
+Grafana:             health ok; data sources Prometheus + Agent runs (JSON) both report OK; dashboards "ClaimSense: operations" and
+                     "ClaimSense: claim drill-down" provisioned; Infinity plugin installed; anonymous API call -> 401
+Ports:               prometheus 127.0.0.1:9099->9090, grafana 127.0.0.1:3399->3000, exporter and api publish nothing
+Dashboard queries:   64 on the operations dashboard: 48 return data, 15 are empty because the event did not happen in this test
+                     (voids, model cost with the mock brain, quality-gate runs, human decisions), 1 was my checker mangling $__range_s
+
+Not tested: a real EC2 server (memory on a t2.medium with the console build, the Session Manager port forward, the
+ssm:StartSession permission for AWS-StartPortForwardingSession), the live Bedrock brain's cost panels, any alert firing.

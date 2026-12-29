@@ -213,6 +213,69 @@ class ComposeProfileTest(unittest.TestCase):
         self.assertIn("*", (OBS / "secrets" / ".gitignore").read_text(encoding="utf-8").split())
 
 
+class AwsComposeTest(unittest.TestCase):
+    """The same guarantees as the local compose file, for the single-server AWS deployment."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / "deploy" / "aws" / "docker-compose.prod.yml").read_text(encoding="utf-8")
+        cls.local = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+
+    def block(self, name):
+        m = re.search(rf"^  {name}:\n(.*?)(?=^  \S|^\S|\Z)", self.text.replace("\r\n", "\n"), re.M | re.S)
+        self.assertIsNotNone(m, name)
+        return m.group(1)
+
+    def test_observability_is_opt_in_so_the_default_deployment_is_unchanged(self):
+        for name in ("agent-exporter", "prometheus", "grafana"):
+            self.assertIn('profiles: ["observability"]', self.block(name), name)
+        for name in ("api", "web", "caddy"):
+            self.assertNotIn("observability", self.block(name), name)
+
+    def test_nothing_is_published_to_the_internet_and_the_exporter_publishes_nothing(self):
+        for name in ("prometheus", "grafana"):
+            ports = re.findall(r'- "([^"]+)"', self.block(name).split("ports:")[1].split("depends_on")[0])
+            self.assertTrue(ports, name)
+            for port in ports:
+                self.assertTrue(port.startswith("127.0.0.1:"), (name, port))
+        self.assertNotIn("ports:", self.block("agent-exporter"))
+        self.assertNotIn("ports:", self.block("api"))
+
+    def test_the_audit_log_is_read_only_and_comes_from_the_agent_volume(self):
+        self.assertIn("agent-data:/audit:ro", self.block("agent-exporter"))
+        self.assertIn("agent-data:/data", self.block("agent"))
+
+    def test_images_and_the_plugin_match_the_local_stack_and_are_pinned(self):
+        for name in ("prometheus", "grafana"):
+            aws = re.search(r"image: (\S+)", self.block(name)).group(1)
+            self.assertRegex(aws, r":v?\d+\.\d+\.\d+$", aws)
+            local = re.search(rf"^  {name}:\n.*?image: (\S+)", self.local.replace("\r\n", "\n"), re.M | re.S).group(1)
+            self.assertEqual(aws, local)
+        plugin = re.search(r"GF_INSTALL_PLUGINS: (.+)", self.text).group(1).strip()
+        self.assertEqual(plugin, re.search(r"GF_INSTALL_PLUGINS: (.+)", self.local).group(1).strip())
+
+    def test_secrets_come_from_git_ignored_files_not_from_this_file(self):
+        self.assertIn("GF_SECURITY_ADMIN_PASSWORD__FILE", self.text)
+        self.assertNotRegex(self.text, r"GF_SECURITY_ADMIN_PASSWORD:")
+        self.assertNotIn("clmsn_", self.text)
+        self.assertIn("../../observability/secrets/prometheus:/run/secrets:ro", self.block("prometheus"))
+        self.assertIn("../../observability/secrets/grafana:/run/secrets:ro", self.block("grafana"))
+
+    def test_prometheus_targets_and_the_data_source_name_services_that_exist_here(self):
+        services = set(re.findall(r"^  ([a-z][a-z-]*):$", self.text.replace("\r\n", "\n"), re.M))
+        prom = (OBS / "prometheus" / "prometheus.yml").read_text(encoding="utf-8")
+        for host in re.findall(r'targets: \["([a-z-]+):\d+"\]', prom):
+            if host != "localhost":
+                self.assertIn(host, services, host)
+        ds = (OBS / "grafana" / "provisioning" / "datasources" / "infinity.yml")
+        if ds.exists():
+            self.assertIn("agent-exporter", services)
+
+    def test_retention_is_capped_so_metrics_cannot_fill_the_disk(self):
+        self.assertIn("--storage.tsdb.retention.size=", self.block("prometheus"))
+        self.assertIn("--storage.tsdb.retention.time=", self.block("prometheus"))
+
+
 class SetupScriptTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -250,6 +313,18 @@ class SetupScriptTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             self.setup.mint_observer_key(bad)
         self.assertIn("docker compose up", str(cm.exception))
+
+    def test_aws_mode_talks_to_the_aws_compose_file(self):
+        calls = []
+
+        def ok(cmd, **kw):
+            calls.append(cmd)
+            return mock.Mock(returncode=0, stdout="CLAIMSENSE_API_KEY_PROMETHEUS=clmsn_zzz   # observer\n", stderr="")
+
+        self.assertEqual(self.setup.mint_observer_key(ok, compose=self.setup.AWS_COMPOSE), "clmsn_zzz")
+        self.assertEqual(calls[0][:6], ["docker", "compose", "-f", "deploy/aws/docker-compose.prod.yml", "--env-file", "deploy/aws/.env"])
+        self.assertIn("exec", calls[0])
+        self.assertEqual(self.setup.LOCAL_COMPOSE, ["docker", "compose"])
 
     def test_main_does_not_print_secrets(self):
         import contextlib
