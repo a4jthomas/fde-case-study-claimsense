@@ -1,0 +1,23 @@
+Second AWS deployment, 2026-12-29: Bedrock brain (Amazon Nova Pro) called from the server's own IAM role, with observability.
+Account: the cohort IAM user, us-east-1. Account ID and keys omitted. Code delivered as `git archive` of commit f4306bb through a private S3 bucket,
+a presigned link and Systems Manager Run Command (no shell, no GitHub token). 270 files in the bundle, 0 secret-like files.
+
+Server:        one t2.medium, Ubuntu 24.04, 30 GB gp3, Elastic IP, security group with 80 and 443 only, no SSH
+Role:          claimsense-server (Bedrock inline policy for Nova Pro and Nova Lite + AmazonSSMManagedInstanceCore), metadata hop limit 2
+HTTPS:         Let's Encrypt certificate obtained for <ip-with-dashes>.nip.io; the site answered over HTTPS
+Compose:       api healthy, web, caddy running (docker compose up -d --build, about five minutes)
+Bedrock:       bedrock_check.py: model=amazon.nova-pro-v1:0 region=us-east-1; model answered
+               live golden gate: cases=175 passed=175 pass_rate=100.0%, adversarial 73/73 (zero tolerance), LIVE GATE: PASS
+Triage:        triage-all.sh with brain=bedrock for alice, bob, carol, david, eve: every claim ok (20 claims)
+Audit:         AUDIT OK: 45 records, chain intact
+Exporter:      20 runs, brain recorded as bedrock:amazon.nova-pro-v1:0
+Observability: python3 observability/setup.py --aws; docker compose --profile observability up -d --build
+               Prometheus targets agent=up api=up prometheus=up; 2 rule groups, 15 rules, 0 errors
+               Grafana 11.6.0 health ok; dashboards "ClaimSense: operations" and "ClaimSense: claim drill-down" provisioned
+               both data sources health OK; anonymous Grafana API call -> 401
+               published ports: grafana 127.0.0.1:3300, prometheus 127.0.0.1:9090; exporter and api publish nothing
+Memory:        3.9 GB total, about 3.0 GB available with everything running, including after the observability profile started
+
+Not tested: the Grafana port forward through Session Manager (the Session Manager plugin is not installed on the laptop, so the
+ssm:StartSession permission for AWS-StartPortForwardingSession is unconfirmed), a restore from backup, the code rollback, a load test.
+Nova prices are not in the cost table, so model cost shows as unpriced.

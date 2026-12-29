@@ -39,7 +39,7 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 | Access control | the same claim returns 200 to one user and 403 to another, both audited | `make two-user`, [evidence/](../../evidence/EVIDENCE_INDEX.md) |
 | Browser tests | 14 pass | `run-all.ps1 -OnlyE2E` |
 | Live model | `gpt-4o-mini` through a LiteLLM proxy and the OpenAI Agents SDK: gate and evaluators pass. **Bedrock: not tested live** | [evidence/](../../evidence/EVIDENCE_INDEX.md) |
-| AWS deployment | deployed once with the offline brain and torn down; Bedrock (Amazon Nova) passes the live gate from a laptop but has not run from a server | [deploy/aws/README.md](../../deploy/aws/README.md) |
+| AWS deployment | deployed twice (offline brain, then Amazon Nova Pro on Bedrock from the server's IAM role with observability); not yet tried on a server: the Grafana port forward, restore and rollback | [deploy/aws/README.md](../../deploy/aws/README.md) |
 | Dashboards | every query returns data on a throwaway Grafana; **not seen in your Grafana** | [03-observability-guide.md](03-observability-guide.md) |
 
 ## Word copies

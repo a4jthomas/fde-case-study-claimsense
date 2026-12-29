@@ -51,18 +51,18 @@ A broader policy that allows any Bedrock model called from us-east-1 is in `depl
 
 ## The one thing still worth checking: the server's own role
 
-The deployment runs the agent on an EC2 server, which uses its own IAM role (`claimsense-server`), not the user's permissions. The runbook creates that role with its own inline policy, `deploy/aws/iam/bedrock-invoke-policy.json`, which has the same two Nova ARNs. That has not been tried on a real server since Bedrock was enabled: the earlier test deployment ran with the offline brain and was torn down.
+The deployment runs the agent on an EC2 server, which uses its own IAM role (`claimsense-server`), not the user's permissions. The runbook creates that role with its own inline policy, `deploy/aws/iam/bedrock-invoke-policy.json`, which has the same two Nova ARNs. That was tried on a real server on 2026-12-29 and works: the role called Amazon Nova Pro in us-east-1 and the live golden gate passed 175 of 175 ([evidence/16-aws-nova-deploy.txt](../../evidence/16-aws-nova-deploy.txt)). No permissions boundary or service control policy blocked it.
 
 If your organization restricts roles with a permissions boundary or a service control policy, it must allow `bedrock:InvokeModel` for that role on those two models in us-east-1. If the server later returns `AccessDeniedException` on Bedrock, that is the place to look.
 
 ## Hosting on AWS: what is already confirmed
 
-The stack was deployed on 2026-12-27 to **us-east-1** with the permissions the account already has, then fully torn down. No further permission is needed for the hosting itself.
+The stack was deployed on 2026-12-27 and again on 2026-12-29 to **us-east-1** with the permissions the account already has. No further permission is needed for the hosting itself.
 
 - **Server:** one `t2.medium` (4 GB), Ubuntu 24.04, 30 GB gp3 disk, on the default VPC. `t3.medium` is not on the cohort's allowed list. Anything under 4 GB runs out of memory building the console.
 - **Network:** one security group allowing inbound 80 and 443 only, and one Elastic IP. No SSH.
 - **Identity:** an IAM role and instance profile, `claimsense-server`, with the Session Manager managed policy (`AmazonSSMManagedInstanceCore`) and the Bedrock inline policy. `HttpPutResponseHopLimit=2` lets containers use the role.
 - **Access and delivery:** Systems Manager Run Command, and a temporary private S3 bucket for the code bundle, deleted afterwards.
 - **Outbound:** the server needs internet access to Docker Hub, Docker's apt repository, GitHub and Let's Encrypt, and, for the model, `bedrock-runtime.us-east-1.amazonaws.com`.
-- **Result:** the images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, and all 20 demo claims were triaged through the API with the offline brain.
+- **Result:** the images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, and all 20 demo claims were triaged through the API, with the offline brain the first time and with Amazon Nova Pro on Bedrock the second.
 - **Cost:** the server, disk and Elastic IP are billed while they exist, and teardown removes them. Bedrock charges per token; the 175-case live gate on Nova costs well under a dollar. Nova's per-token rates were not confirmed from AWS's price page, so check them there.

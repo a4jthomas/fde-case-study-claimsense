@@ -2,7 +2,7 @@
 
 For the IT and operations team who run the system. It covers the demo stack on a laptop or server (`docker-compose.yml`) and the single-server AWS deployment (`deploy/aws/`). Build steps for AWS are in [deploy/aws/README.md](../../deploy/aws/README.md); this runbook is for running it afterwards.
 
-**Status you need to know first.** The AWS files were deployed once (2026-12-27, offline brain, then torn down). The Bedrock brain has since passed the live golden gate on Amazon Nova Pro and Nova Lite (2026-12-29), but has not run from a real server's IAM role. Everything marked "untested" below was written from the code and has not been rehearsed. Rehearse it before you rely on it. See [known limits](05-known-limits-and-open-items.md).
+**Status you need to know first.** The AWS files were deployed twice: on 2026-12-27 with the offline brain, and on 2026-12-29 with Amazon Nova Pro on Bedrock, called from the server's own IAM role (live golden gate 175 of 175, all 20 claims triaged, observability running). Everything marked "untested" below was written from the code and has not been rehearsed. Rehearse it before you rely on it. See [known limits](05-known-limits-and-open-items.md).
 
 Commands below assume PowerShell or a shell in the repository root. On a server, `dc` means `docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env`.
 
