@@ -18,6 +18,10 @@ Observability: python3 observability/setup.py --aws; docker compose --profile ob
                published ports: grafana 127.0.0.1:3300, prometheus 127.0.0.1:9090; exporter and api publish nothing
 Memory:        3.9 GB total, about 3.0 GB available with everything running, including after the observability profile started
 
-Not tested: the Grafana port forward through Session Manager (the Session Manager plugin is not installed on the laptop, so the
-ssm:StartSession permission for AWS-StartPortForwardingSession is unconfirmed), a restore from backup, the code rollback, a load test.
+Port forward: tried later the same day from the laptop after installing the Session Manager plugin:
+               aws ssm start-session --document-name AWS-StartPortForwardingSession --parameters portNumber=3300,localPortNumber=3399
+               session opened, http://localhost:3399/api/health -> 200 (Grafana 11.6.0, database ok); anonymous /api/datasources -> 401;
+               the session was terminated afterwards (0 open sessions). The ssm:StartSession permission for that document works.
+
+Not tested: a restore from backup, the code rollback, a load test, Prometheus through a forward, signing in to the dashboards in a browser.
 Nova prices are not in the cost table, so model cost shows as unpriced.

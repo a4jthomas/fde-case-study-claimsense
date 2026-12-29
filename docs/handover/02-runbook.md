@@ -2,7 +2,7 @@
 
 For the IT and operations team who run the system. It covers the demo stack on a laptop or server (`docker-compose.yml`) and the single-server AWS deployment (`deploy/aws/`). Build steps for AWS are in [deploy/aws/README.md](../../deploy/aws/README.md); this runbook is for running it afterwards.
 
-**Status you need to know first.** The AWS files were deployed twice: on 2026-12-27 with the offline brain, and on 2026-12-29 with Amazon Nova Pro on Bedrock, called from the server's own IAM role (live golden gate 175 of 175, all 20 claims triaged, observability running). Everything marked "untested" below was written from the code and has not been rehearsed. Rehearse it before you rely on it. See [known limits](05-known-limits-and-open-items.md).
+**Status you need to know first.** The AWS files were deployed twice: on 2026-12-27 with the offline brain, and on 2026-12-29 with Amazon Nova Pro on Bedrock, called from the server's own IAM role (live golden gate 175 of 175, all 20 claims triaged, observability running, and Grafana reached through a Session Manager port forward). Everything marked "untested" below was written from the code and has not been rehearsed. Rehearse it before you rely on it. See [known limits](05-known-limits-and-open-items.md).
 
 Commands below assume PowerShell or a shell in the repository root. On a server, `dc` means `docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env`.
 
@@ -39,7 +39,7 @@ On AWS: `dc up -d --build`, `dc ps`, `dc down` (step 7 of the AWS guide). The fi
 |---|---|---|---|
 | Daily | Is it up and healthy | Operations dashboard, top row | API up, 5xx ratio near 0, audit chain intact |
 | Daily | Did anything fail overnight | Operations dashboard "Failed operations"; drill-down "Failed runs" | 0, or each one explained |
-| Daily | Alerts | Prometheus `http://localhost:9090/alerts` | None firing |
+| Daily | Alerts | Prometheus `http://localhost:9090/alerts` (on AWS, through a port forward: see "Open Grafana and Prometheus on the AWS server" in section 5) | None firing |
 | Weekly | Agent audit chain | `python -m claimsense_agent audit verify` (from `agent/` with `PYTHONPATH=src`) | `AUDIT OK: N records, chain intact` |
 | Weekly | Quality gates | `make eval`, `make evaluate`, `python agent/tools/report.py` | all PASS |
 | Weekly | Back up the data | section 5 | a dated `.tgz` copied off the server |
@@ -130,6 +130,28 @@ dc start api
 ```
 
 Check the health endpoint and one claim's result afterwards.
+
+### Open Grafana and Prometheus on the AWS server
+
+Nothing on the server is public except the console, so the dashboards are reached through a Session Manager port forward from your own computer. Tested on 2026-12-29 (Grafana answered through the forward, and an anonymous request was refused).
+
+**One-time, on the server (AWS guide step 10):** `python3 observability/setup.py --aws`, then `dc --profile observability up -d --build`. Check with `dc --profile observability ps`: `agent-exporter`, `prometheus` and `grafana` should be running. Keep an eye on `free -m` (the `t2.medium` had about 3 GB free with everything running).
+
+**One-time, on your computer:** install the AWS CLI and the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html), then open a new terminal. Your AWS user needs `ssm:StartSession` on the `AWS-StartPortForwardingSession` document (it is in `deploy/aws/iam/deployer-policy.json`).
+
+**Each time:**
+
+1. Open a forward and leave the window open (PowerShell; replace `INSTANCE_ID` with the server's `i-...` id from the EC2 console):
+
+   ```powershell
+   aws ssm start-session --region us-east-1 --target INSTANCE_ID --document-name AWS-StartPortForwardingSession --parameters "portNumber=3300,localPortNumber=3300"
+   ```
+
+   For Prometheus use `9090` for both ports. If a Grafana is already running on your computer and port 3300 is busy, change only the second port, for example `localPortNumber=3399`, and browse to that port instead.
+2. Open <http://localhost:3300> and sign in as `admin`. Get the password from a Session Manager shell on the server: `cat ~/fde-case-study-claimsense/observability/secrets/grafana/admin-password`.
+3. Press Ctrl+C in the forward window when you are done. The session ends; nothing stays open.
+
+If the command says the plugin is not found, install it and open a new terminal. If it says access denied, your AWS user lacks the permission above. If the page does not load, check on the server that `grafana` is running and that the instance shows Online in Systems Manager.
 
 ### Verify the audit logs
 

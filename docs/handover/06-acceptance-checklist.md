@@ -56,6 +56,7 @@ Start it: `python observability/setup.py` then `docker compose --profile observa
 | # | Check | How | Expected | Result | OK |
 |---|---|---|---|---|---|
 | D1 | Grafana opens | `http://localhost:3300`, user `admin`, password from `observability\secrets\grafana\admin-password` | The **ClaimSense: operations** dashboard loads | | |
+| D1a | Grafana opens on AWS (skip on a laptop) | Open the Session Manager port forward in the runbook, section 5 ("Open Grafana and Prometheus on the AWS server"), then `http://localhost:3300` | The **ClaimSense: operations** dashboard loads after signing in as `admin`; without a login the API answers 401 | | |
 | D2 | Targets are up | Prometheus `http://localhost:9090/targets` | `api`, `agent` and `prometheus` are all up | | |
 | D3 | Rules load | Prometheus `/rules` and `/alerts` | Every rule loads with no error, and no alert is firing on a healthy system | | |
 | D4 | Drill-down | Open **Claim drill-down**, click a claim | Per-step outcome, tokens, cost, reason and policy ids; the overview tiles filter to that claim | | |

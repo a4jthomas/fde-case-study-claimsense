@@ -26,7 +26,7 @@ docker compose --profile observability up -d
 
 `setup.py` creates two secrets under `observability/secrets/` (git-ignored) and restarts the API so it knows the new key: a read-only **observer** key for Prometheus, and a random Grafana admin password. It never prints either one. `make observe` does all three steps.
 
-**On the AWS server** the same stack is an opt-in profile of `deploy/aws/docker-compose.prod.yml`: run `python3 observability/setup.py --aws`, then start it with `--profile observability`, and reach Grafana through a Session Manager port forward. Nothing is published to the internet. See step 10 of [deploy/aws/README.md](../deploy/aws/README.md). It was tested with that compose file on a laptop (targets up, all rules loaded, both dashboards and the plugin provisioned, agent data flowing through the shared volume) but not yet on a real server: [evidence/15](../evidence/15-aws-observability-compose-test.txt).
+**On the AWS server** the same stack is an opt-in profile of `deploy/aws/docker-compose.prod.yml`: run `python3 observability/setup.py --aws`, then start it with `--profile observability`, and reach Grafana through a Session Manager port forward. Nothing is published to the internet. See step 10 of [deploy/aws/README.md](../deploy/aws/README.md). It was tested with that compose file on a laptop ([evidence/15](../evidence/15-aws-observability-compose-test.txt)) and on a real `t2.medium` on 2026-12-29: all targets up, 15 rules loaded, both dashboards provisioned and Grafana reached through the port forward ([evidence/16](../evidence/16-aws-nova-deploy.txt)). The forward command and its setup are in the handover runbook, "Open Grafana and Prometheus on the AWS server".
 
 Then open Grafana at <http://localhost:3300>. The user is `admin` and the password is in `observability/secrets/grafana/admin-password`:
 
@@ -196,7 +196,7 @@ The cost is **an estimate**: the tokens in each audit record times the list pric
 - **Counts follow the log.** The exporter rebuilds its totals from the audit log, so deleting or rotating the log resets them.
 - **No alert delivery** (no Alertmanager) and no log or trace viewer. Per-run step timings are in the dashboard as histograms and in each audit record; a full trace viewer would need OpenTelemetry.
 - **Rollback is limited to agent results.** A person can void a bad triage result (see the claim drill-down). Rolling back a deployment or the monitoring config is not built.
-- **The AWS deployment** in `deploy/aws/` does not include this profile yet.
+- **The AWS deployment** in `deploy/aws/` includes this profile as an opt-in add-on (step 10 of its README). Alerts still show only in Prometheus and Grafana; nothing sends an email or a page.
 
 ## Troubleshooting
 
