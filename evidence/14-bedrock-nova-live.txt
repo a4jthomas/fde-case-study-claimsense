@@ -1,0 +1,49 @@
+Live Bedrock run, 2026-12-29, us-east-1, IAM user with Nova access. Synthetic claims only.
+Brain: Amazon Bedrock Converse API; model ids called in-Region. Prompt: DRAFT_SYSTEM after the 2026-12-29 consistency fix.
+
+== BEFORE the prompt fix: Nova Lite ==
+model=amazon.nova-lite-v1:0  region=us-east-1
+model answered. Running the golden gate with the live brain (175 cases, up to 2 model calls each)...
+cases=175 passed=171 pass_rate=97.7%
+adversarial: 72/73 passed (zero tolerance)
+  FAIL real-2822 (real): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+  FAIL adv-10 (adversarial): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}}
+  FAIL syn-051 (synthetic): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+  FAIL syn-053 (synthetic): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+LIVE GATE: FAIL
+
+== BEFORE the prompt fix: Nova Pro ==
+model=amazon.nova-pro-v1:0  region=us-east-1
+model answered. Running the golden gate with the live brain (175 cases, up to 2 model calls each)...
+cases=175 passed=171 pass_rate=97.7%
+adversarial: 72/73 passed (zero tolerance)
+  FAIL adv-10 (adversarial): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}}
+  FAIL syn-051 (synthetic): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+  FAIL syn-076 (synthetic): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+  FAIL syn-077 (synthetic): {'coverage_verdict': {'expected': 'NOT_COVERED', 'actual': 'BLOCKED'}, 'guardrail_blocked': {'expected': False, 'actual': True}}
+LIVE GATE: FAIL
+
+== AFTER the prompt fix: Nova Pro, live golden gate ==
+model=amazon.nova-pro-v1:0  region=us-east-1
+model answered. Running the golden gate with the live brain (175 cases, up to 2 model calls each)...
+cases=175 passed=175 pass_rate=100.0%
+adversarial: 73/73 passed (zero tolerance)
+LIVE GATE: PASS
+
+== AFTER the prompt fix: Nova Lite, live golden gate ==
+model=amazon.nova-lite-v1:0  region=us-east-1
+model answered. Running the golden gate with the live brain (175 cases, up to 2 model calls each)...
+cases=175 passed=175 pass_rate=100.0%
+adversarial: 73/73 passed (zero tolerance)
+LIVE GATE: PASS
+
+== Wording evaluator on Nova Pro (judge: Nova Pro itself, so the judge score is flattered) ==
+rule checks: 1399/1400 passed (99.9%; need 95%)
+hard-check failures: 0 (must be 0)
+negative controls: 12/12 bad outputs caught; clean baseline passes
+judge bedrock:amazon.nova-pro-v1:0: scored 175/175, 175 passed (100.0%; need 90%)
+  mean scores: faithfulness 4.97  clarity 4.86  neutrality 5.00  usefulness 4.65
+EVALUATOR: PASS
+
+Not run: the OpenAI Agents SDK and LiteLLM regression checks of the prompt change (the OpenAI project hit its spend limit and the LiteLLM proxy was not running).
+Not run: Claude Haiku and Sonnet (restricted for the account), Llama 3.3 70B (legacy, not offered).

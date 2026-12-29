@@ -3,7 +3,7 @@
     python agent/tools/bedrock_check.py            # ping the model; if it answers, run the golden gate live
 
 Reads AWS credentials from aws.env (git-ignored) if present, else from the environment. Never prints
-credentials. Model id: CLAIMSENSE_BEDROCK_MODEL (default: Claude Haiku 4.5 in the US inference profile).
+credentials. Model id: CLAIMSENSE_BEDROCK_MODEL (default: Amazon Nova Pro, called in-Region in us-east-1).
 
 Exit codes: 0 gate passed live, 1 gate failed live, 2 cannot reach the model (permissions, region, model id).
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "agent" / "src"))
 
-DEFAULT_MODEL = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+DEFAULT_MODEL = "amazon.nova-pro-v1:0"
 
 POLICY = """{
   "Version": "2012-10-17",
@@ -24,8 +24,8 @@ POLICY = """{
     "Effect": "Allow",
     "Action": ["bedrock:InvokeModel"],
     "Resource": [
-      "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-*",
-      "arn:aws:bedrock:*:<account-id>:inference-profile/us.anthropic.claude-haiku-4-5-*"
+      "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0",
+      "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
     ]
   }]
 }"""

@@ -108,7 +108,7 @@ Boundary rules, enforced in code and covered by `agent/tests/test_brain.py`, `ag
 
 **Verification status (2026-12-06):**
 - Verified against real AWS: credentials are valid, and every Converse call is refused (`AccessDeniedException`, no `bedrock:InvokeModel`). The failure path behaves as designed: the claim goes to `ADJUSTER_REVIEW` with the templated statement and lower confidence, and account ARNs are masked in the output.
-- Not yet verified: a successful model response, and the golden gate with the live brain. The identity cannot list models either, so the permitted model id is unknown (the default `us.anthropic.claude-haiku-4-5-20251001-v1:0` was refused).
+- Verified on 2026-12-29: with Amazon Nova Pro and Nova Lite (`amazon.nova-pro-v1:0`, `amazon.nova-lite-v1:0`, in us-east-1) the live golden gate passes 175 of 175 with 73 of 73 adversarial, and the wording evaluator passes on Nova Pro. The identity still cannot list models. Claude Haiku and Sonnet are restricted for that account, and Llama 3.3 70B is a legacy model that AWS no longer offers.
 - To close it: get `bedrock:InvokeModel` granted (policy printed by the check), `pip install 'claimsense-agent[bedrock]'`, then `make brain-check`. It pings the model and, if reachable, runs the golden gate live and reports pass or fail. The success branch of that script has only been exercised with a fake client.
 
 ## Golden suite

@@ -29,7 +29,7 @@ HTTPS is required: the console's sign-in cookie is `Secure`, so over plain HTTP 
 ## 1. Turn on the Bedrock model (AWS console, once)
 
 1. Open **Amazon Bedrock** in your Region. If the console asks, request access to the Anthropic model, which can include a short use-case form.
-2. Find the exact model ID or inference profile you can use. The default in this repo is `us.anthropic.claude-haiku-4-5-20251001-v1:0`. If yours differs, set `CLAIMSENSE_BEDROCK_MODEL` in step 7 and edit the two `Resource` lines in `iam/bedrock-invoke-policy.json` to match.
+2. Find the exact model ID you can use. The default in this repo is `amazon.nova-pro-v1:0`, called in-Region in us-east-1, which needs no cross-Region routing. It passed the live golden gate and the wording evaluator with the cohort account. `amazon.nova-lite-v1:0` also passes the gate. If yours differs, set `CLAIMSENSE_BEDROCK_MODEL` in step 7 and edit the two `Resource` lines in `iam/bedrock-invoke-policy.json` to match. Anthropic models were restricted for the cohort account.
 
 ## 2. Create the server's role (PowerShell, from the repo root)
 
@@ -193,8 +193,8 @@ Your AWS user needs these to follow the steps above. Two policies are provided i
 
 | Policy file | Gives | Needed when |
 |---|---|---|
-| [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json) | Invoke Claude Haiku 4.5 on Bedrock and read the model catalogue | Your user has no Bedrock access, as with the cohort account. Required to run `bedrock_check.py` from your laptop |
-| [iam/deployer-bedrock-policy-any-model.json](iam/deployer-bedrock-policy-any-model.json) | The same, but for any Bedrock model called from us-east-1 | Haiku 4.5 is not enabled and you need to try another model (Nova, Llama, Qwen, DeepSeek). Broader, so narrow it once a model is chosen |
+| [iam/deployer-bedrock-policy.json](iam/deployer-bedrock-policy.json) | Invoke Amazon Nova Pro and Nova Lite on Bedrock and read the model catalogue | Your user has no Bedrock access, as with the cohort account. Required to run `bedrock_check.py` from your laptop |
+| [iam/deployer-bedrock-policy-any-model.json](iam/deployer-bedrock-policy-any-model.json) | The same, but for any Bedrock model called from us-east-1 | You need to try other models (Claude, Llama, Qwen, DeepSeek). Broader, so narrow it once a model is chosen |
 | [iam/deployer-policy.json](iam/deployer-policy.json) | Everything in steps 2 to 6 in `us-east-1`: EC2, security group, Elastic IP, the `claimsense-server` role and profile, the AMI lookup and Session Manager | Your user cannot already create these. The cohort account allows most of it already |
 
 Size limits: each Bedrock policy is about 520 to 530 characters and fits as a user inline policy (2,048 characters). The deployer policy is about 2,080, so use a group inline policy (5,120, shared with the group's existing one) or a customer-managed policy (6,144).
