@@ -25,3 +25,7 @@ Port forward: tried later the same day from the laptop after installing the Sess
 
 Not tested: a restore from backup, the code rollback, a load test, Prometheus through a forward, signing in to the dashboards in a browser.
 Nova prices are not in the cost table, so model cost shows as unpriced.
+
+Teardown (same day, after the tests): instance terminated, Elastic IP released, security group, instance profile, role and its policies deleted,
+S3 bucket and code bundle deleted. Checked afterwards: no instances, no Elastic IPs, no claimsense security group, role, profile or bucket.
+The server's disk went with it: the demo keys, audit log, Prometheus history and Grafana state are gone.
