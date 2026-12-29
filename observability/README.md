@@ -189,7 +189,7 @@ The cost is **an estimate**: the tokens in each audit record times the list pric
 
 ## Limits
 
-- **Not seen rendering, alerts never fired.** The images are pinned (`prom/prometheus:v3.5.0`, `grafana/grafana:11.6.0`) and were run, and every query returns data, but panel layout, colours and thresholds have not been looked at in a browser, and no alert has been triggered. Also tested without Docker: every panel and rule only uses metrics and labels the code exports, the committed dashboard matches its builder, and the endpoints return correct data.
+- **Alerts never fired.** \1the dashboards have been looked at in a browser (the operations dashboard in the running Grafana, the drill-down also on a throwaway one), but no alert has been triggered. Also tested without Docker: every panel and rule only uses metrics and labels the code exports, the committed dashboard matches its builder, and the endpoints return correct data.
 - **Agent metrics need the audit log on the same host.** The exporter reads `./audit`. An agent running elsewhere is invisible to it unless that log is copied or mounted.
 - **Counts follow the log.** The exporter rebuilds its totals from the audit log, so deleting or rotating the log resets them.
 - **No alert delivery** (no Alertmanager) and no log or trace viewer. Per-run step timings are in the dashboard as histograms and in each audit record; a full trace viewer would need OpenTelemetry.

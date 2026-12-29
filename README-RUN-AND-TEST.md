@@ -152,7 +152,7 @@ python -m unittest discover -s tests
 cd ..
 ```
 
-Pass: `Ran 323 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
+Pass: `Ran 324 tests` and `OK`. If the OpenAI Agents SDK is not installed you will see `OK (skipped=16)`: those 16 tests need it. To run them too: `pip install "openai-agents>=0.27,<1"` and repeat.
 
 ### 2. API unit tests
 
@@ -226,7 +226,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 
 | # | What | Pass looks like |
 |---|---|---|
-| 1 | Agent tests | 323 tests OK (16 skipped without the SDK) |
+| 1 | Agent tests | 324 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 90 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
 | 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
@@ -436,6 +436,42 @@ python evals/promptfoo/gate.py --judge
 ```
 
 Pass: `hard-grader failures: 0` and `PROMPTFOO GRADER: PASS` (verified with `gpt-4o-mini`; the rubrics passed at 91%, 100% and 97%, and the model-graded part is the noisiest: [evidence/13-promptfoo-grader-live.txt](evidence/13-promptfoo-grader-live.txt)). Before the prompt change it reached the same 10 hard failures as the Python evaluator through its own JavaScript graders ([the earlier record](evidence/13-promptfoo-grader-live-before-prompt-fix.txt)).
+
+
+### Optional: the live Amazon Bedrock check
+
+Needs an AWS account with Bedrock access to a model in `us-east-1`. It calls a real model, sends synthetic claim text to AWS and costs a few tens of cents. The project default is Amazon Nova Pro (`amazon.nova-pro-v1:0`); Nova Lite also passes. Claude and some other models may be restricted for your account: see [deploy/aws/ADMIN-REQUEST.md](deploy/aws/ADMIN-REQUEST.md) for the permission to ask your AWS administrator for.
+
+Put your AWS keys in a file named `aws.env` in the repository root (git-ignored), one per line: `AWS_ACCESS_KEY_ID=...`, `AWS_SECRET_ACCESS_KEY=...`, and `AWS_SESSION_TOKEN=...` if your keys are temporary. Then:
+
+```powershell
+pip install boto3
+python agent/tools/bedrock_check.py
+```
+
+Pass: `model answered`, then `LIVE GATE: PASS` (verified on Nova Pro and Nova Lite: 175 of 175, adversarial 73 of 73, [evidence/14-bedrock-nova-live.txt](evidence/14-bedrock-nova-live.txt)). Exit code 2 means the model could not be reached: the message says whether it is permissions (`AccessDeniedException`), a wrong model id (`ResourceNotFoundException`) or the Region. To try another model, set it first: `$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-lite-v1:0"`.
+
+**Triage one claim with the Bedrock model.** The command line does not read `aws.env`, so load it into this shell first, then run from the `agent` folder:
+
+```powershell
+Get-Content aws.env | ForEach-Object { if ($_ -match '^\s*(AWS_[A-Z_]+)\s*=\s*(.*?)\s*$') { Set-Item "Env:$($Matches[1])" ($Matches[2].Trim('"').Trim("'")) } }
+$env:AWS_DEFAULT_REGION = "us-east-1"
+$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-pro-v1:0"
+cd agent
+$env:PYTHONPATH = "src"
+python -m claimsense_agent run --claim CLM-2024-1800 --brain bedrock
+cd ..
+```
+
+**Evaluate the wording on the Bedrock model, with the same model as judge** (after the setup above; about 500 calls and a few tens of cents; the judge is the model grading itself, which flatters the score):
+
+```powershell
+cd agent
+python -m claimsense_agent evaluate --brain bedrock --judge bedrock
+cd ..
+```
+
+Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified on Nova Pro: 0 hard failures, 12 of 12 controls, judge 175 of 175). The `deploy/aws/` runbook shows how to host the whole stack with Bedrock.
 
 ---
 

@@ -8,7 +8,7 @@ internet ──443──> Caddy (HTTPS) ──> console (Next.js) ──> API (P
                   agent (on demand) ──────────────────────────┘      agent ──> Amazon Bedrock (instance role)
 ```
 
-**Status of these files:** deployed once, on 2026-12-27, to a `t2.medium` in us-east-1 with the **offline brain** (`BRAIN=mock`). The images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, the console login page loaded over HTTPS, and `triage-all.sh` triaged all 20 demo claims through the API with an intact audit chain. **Bedrock has not been exercised on AWS**: the account that was available had no Bedrock permission (see [ADMIN-REQUEST.md](ADMIN-REQUEST.md)). The code was delivered as a tarball through a temporary S3 bucket and Systems Manager Run Command instead of the GitHub token in step 6, because no one was at a shell. That first deploy found one bug, in `triage-all.sh` (it triaged only one claim), now fixed. Read "If something fails" at the end.
+**Status of these files:** deployed once, on 2026-12-27, to a `t2.medium` in us-east-1 with the **offline brain** (`BRAIN=mock`). The images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, the console login page loaded over HTTPS, and `triage-all.sh` triaged all 20 demo claims through the API with an intact audit chain. **Bedrock has not been exercised from the server.** On 2026-12-29 the same account's Bedrock access started working for Amazon Nova Pro and Nova Lite in us-east-1: from a laptop, the live golden gate passes 175 of 175 on both ([evidence/14-bedrock-nova-live.txt](../../evidence/14-bedrock-nova-live.txt)), and Nova Pro is now the default model. The server's own IAM role (a separate identity) has not yet called Bedrock, because the server was torn down before then (see [ADMIN-REQUEST.md](ADMIN-REQUEST.md)). The code was delivered as a tarball through a temporary S3 bucket and Systems Manager Run Command instead of the GitHub token in step 6, because no one was at a shell. That first deploy found one bug, in `triage-all.sh` (it triaged only one claim), now fixed. Read "If something fails" at the end.
 
 **What you need first** (ask your AWS administrator if your account does not allow these): create EC2 instances, security groups and Elastic IPs; create IAM roles and instance profiles; and use Bedrock model access. Without them, steps 2 to 5 fail with `AccessDenied`.
 
@@ -104,11 +104,13 @@ git clone https://github.com/a4jthomas/fde-case-study-claimsense.git
 cd fde-case-study-claimsense
 ```
 
+**No shell, or no token? Deliver the code another way.** The 2026-12-27 deploy did this without opening a shell: `git archive --format=tar.gz -o claimsense.tar.gz HEAD` on your laptop (only committed files, so no secrets), upload it to a private S3 bucket with public access blocked, make a short-lived presigned download link, then run the setup on the server with Systems Manager Run Command (`aws ssm send-command --document-name AWS-RunShellScript`): `curl` the link, unpack into `/home/ubuntu/claimsense`, copy `deploy/aws/.env.example` to `deploy/aws/.env` and set `SITE_ADDRESS` and `ACME_EMAIL`, then start the stack in the background so the command does not time out. Two things to know when scripting it: Run Command uses `sh`, not `bash`, so bash-only syntax such as `${var^^}` fails; and give each `docker compose run` inside a loop `</dev/null`, as `triage-all.sh` now does, or it swallows the loop's input. The presigned link and the bucket are the only extras; delete the bucket in the clean-up below.
+
 ## 7. Configure and start
 
 ```bash
 cp deploy/aws/.env.example deploy/aws/.env
-nano deploy/aws/.env        # set SITE_ADDRESS, ACME_EMAIL, AWS_DEFAULT_REGION, CLAIMSENSE_BEDROCK_MODEL
+nano deploy/aws/.env        # set SITE_ADDRESS, ACME_EMAIL, AWS_DEFAULT_REGION, CLAIMSENSE_BEDROCK_MODEL (default amazon.nova-pro-v1:0)
 
 docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env up -d --build
 docker compose -f deploy/aws/docker-compose.prod.yml --env-file deploy/aws/.env ps
@@ -162,6 +164,8 @@ For all claims, put one `adjuster=agent-key` per line in `deploy/aws/agent-keys.
 nano deploy/aws/agent-keys.env && chmod 600 deploy/aws/agent-keys.env
 bash deploy/aws/triage-all.sh
 ```
+
+To triage with the offline brain instead (no model calls, which is how the 2026-12-27 deploy was tested), run `BRAIN=mock bash deploy/aws/triage-all.sh`.
 
 Reload the console as `lead`: all 20 claims should show a recommendation. The script ends by verifying the agent's audit chain.
 
@@ -235,5 +239,7 @@ aws iam delete-role-policy --role-name claimsense-server --policy-name bedrock-i
 aws iam detach-role-policy --role-name claimsense-server --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
 aws iam delete-role --role-name claimsense-server
 ```
+
+If you delivered the code through S3, also empty and delete that bucket (`aws s3 rm s3://BUCKET --recursive`, then `aws s3api delete-bucket --bucket BUCKET --region $REGION`), and check afterwards that nothing is left: `aws ec2 describe-instances`, `describe-addresses` and `describe-security-groups` should show none of the ClaimSense resources, and `aws iam get-role --role-name claimsense-server` should say it does not exist.
 
 Terminating the instance deletes its disk and everything in `/data`.

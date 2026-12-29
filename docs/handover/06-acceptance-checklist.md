@@ -9,7 +9,7 @@ Run from the repository root. Part B needs Docker.
 | # | Check | Command | Expected | Result | OK |
 |---|---|---|---|---|---|
 | A1 | The one-command run | `powershell -ExecutionPolicy Bypass -File .\run-all.ps1` | Seven steps pass, the browser opens signed in with 20 claims triaged | | |
-| A2 | Agent tests | `make test` (or step 1 of the run guide) | `Ran 323 tests`, `OK`. `skipped=16` is normal without the OpenAI Agents SDK | | |
+| A2 | Agent tests | `make test` (or step 1 of the run guide) | `Ran 324 tests`, `OK`. `skipped=16` is normal without the OpenAI Agents SDK | | |
 | A3 | API tests | (part of `make test`) | `Ran 90 tests`, `OK` | | |
 | A4 | Golden gate | `make eval` | `suite=golden cases=175 passed=175`, `adversarial: 73/73`, `GATE: PASS` | | |
 | A5 | Wording evaluator | `make evaluate` | `hard-check failures: 0`, `negative controls: 12/12`, `EVALUATOR: PASS` | | |
