@@ -27,6 +27,18 @@ New-Item -ItemType Directory -Force $run | Out-Null
 function Step($t) { Write-Host "`n=== $t" -ForegroundColor Cyan }
 function Fail($t) { Write-Host "FAILED: $t" -ForegroundColor Red; exit 1 }
 
+# The base compose file has no container health check, so ask the API itself (GET /health needs no key).
+function Wait-ApiHealthy($tries) {
+  for ($i = 0; $i -lt $tries; $i++) {
+    try {
+      $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:3200/api/v1/health" -TimeoutSec 3
+      if ($r.StatusCode -eq 200) { return $true }
+    } catch { }
+    Start-Sleep -Seconds 3
+  }
+  return $false
+}
+
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail "Docker is not installed or not on PATH." }
 docker info *> $null
 if ($LASTEXITCODE -ne 0) { Fail "Docker is not running. Start Docker Desktop and rerun." }
@@ -34,12 +46,7 @@ if ($LASTEXITCODE -ne 0) { Fail "Docker is not running. Start Docker Desktop and
 Step "1. Start the API and the console"
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { Fail "docker compose up failed" }
-for ($i = 0; $i -lt 60; $i++) {
-  $h = docker inspect --format "{{.State.Health.Status}}" (docker compose ps -q api) 2>$null
-  if ($h -eq "healthy") { break }
-  Start-Sleep -Seconds 3
-}
-if ($h -ne "healthy") { Fail "the API did not become healthy (docker compose logs api)" }
+if (-not (Wait-ApiHealthy 60)) { Fail "the API did not become healthy (docker compose logs api)" }
 
 Step "2. Observability: Prometheus, Grafana and the agent exporter"
 python observability/setup.py
@@ -58,12 +65,7 @@ foreach ($s in $seats) {
   $keys["$($s[0]):$($s[1])"] = $m.Groups[1].Value
 }
 docker compose restart api | Out-Null
-for ($i = 0; $i -lt 40; $i++) {
-  $h = docker inspect --format "{{.State.Health.Status}}" (docker compose ps -q api) 2>$null
-  if ($h -eq "healthy") { break }
-  Start-Sleep -Seconds 3
-}
-if ($h -ne "healthy") { Fail "the API did not come back after the restart" }
+if (-not (Wait-ApiHealthy 40)) { Fail "the API did not come back after the restart" }
 $lines = @("# ClaimSense demo keys, made $(Get-Date -Format s). Keep this file off screen. Console http://localhost:3100")
 foreach ($k in $keys.Keys) { $lines += "$k = $($keys[$k])" }
 Set-Content -Path (Join-Path $run "demo-keys.txt") -Value $lines -Encoding ascii
