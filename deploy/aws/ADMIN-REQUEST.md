@@ -13,7 +13,7 @@
 | Earlier tries: Llama 3.3 70B and Llama 4 Maverick, DeepSeek R1, Qwen3 Next 80B | `AccessDeniedException` |
 | `ListFoundationModels`, `ListInferenceProfiles` | `AccessDeniedException` (not needed: model ids are given directly) |
 
-On Nova Pro and Nova Lite the full live quality gate passes: **175 of 175 cases, 73 of 73 adversarial**, and the wording evaluator passes on Nova Pro. Nova needed no model-access form or Marketplace subscription.
+On Nova Pro and Nova Lite the full live quality gate passes: **175 of 175 cases, 73 of 73 adversarial** (the golden set has since grown to 214), and the wording evaluator passes on Nova Pro. Nova needed no model-access form or Marketplace subscription.
 
 ## What the user's permission looks like
 
@@ -65,4 +65,4 @@ The stack was deployed on 2026-12-27 and again on 2026-12-29 to **us-east-1** wi
 - **Access and delivery:** Systems Manager Run Command, and a temporary private S3 bucket for the code bundle, deleted afterwards.
 - **Outbound:** the server needs internet access to Docker Hub, Docker's apt repository, GitHub and Let's Encrypt, and, for the model, `bedrock-runtime.us-east-1.amazonaws.com`.
 - **Result:** the images built on the server, Let's Encrypt issued a certificate for a `nip.io` address, and all 20 demo claims were triaged through the API, with the offline brain the first time and with Amazon Nova Pro on Bedrock the second.
-- **Cost:** the server, disk and Elastic IP are billed while they exist, and teardown removes them. Bedrock charges per token; the 175-case live gate on Nova costs well under a dollar. Nova's per-token rates were not confirmed from AWS's price page, so check them there.
+- **Cost:** the server, disk and Elastic IP are billed while they exist, and teardown removes them. Bedrock charges per token; the 214-case live gate on Nova costs well under a dollar. Nova's per-token rates were not confirmed from AWS's price page, so check them there.

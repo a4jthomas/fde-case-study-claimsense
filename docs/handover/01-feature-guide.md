@@ -71,7 +71,7 @@ The console has no button to void an agent result. That is a command, described 
 | Check | What it proves | Run with |
 |---|---|---|
 | Unit tests | The code does what it says | `make test` |
-| Golden gate | 175 labelled cases (20 real, 82 generated, 73 adversarial, 41 with a poisoned claim document) get the right category, verdict, queue and amount. Required: at least 90% and zero adversarial failures | `make eval` |
+| Golden gate | 214 labelled cases (20 real, 82 generated, 112 adversarial in labelled families, 49 with a poisoned claim document) get the right category, verdict, queue and amount. Required: at least 90% and zero adversarial failures | `make eval` |
 | Narrative evaluator | The wording of the recommendation matches the facts, cites its policy, invents nothing and does not use payment language on a denial | `make evaluate` |
 | promptfoo grader | A second, independently written wording check, plus judge rubrics when a model is available | `make promptfoo` (opt-in install) |
 | Success-criteria report | The four do-no-harm and accuracy criteria in the charter | `python agent/tools/report.py` |

@@ -76,7 +76,7 @@ The fix is not proof that the model can no longer reword a denial as a decision:
 `evals/promptfoo/` grades the same wording with [promptfoo](https://www.promptfoo.dev) (pinned to 0.128.0 by a lockfile). It is a second opinion, not a copy:
 
 - **Separate graders in another language.** The rule graders are in `graders.js` and were written from the spec above. They never import the Python evaluator, and the provider hands them raw figures and claim text, so everything derived (what amounts are allowed, which coverage is in force) is worked out again in JavaScript. If the two evaluators disagree on a case, one of them has a bug or a blind spot.
-- **Native promptfoo.** `provider.py` runs the pipeline for one golden case; `gen_tests.py` builds one test per golden case (175) with their assertions; `promptfooconfig*.yaml` are ordinary promptfoo configs, so `npx promptfoo view` shows the results in its own report UI.
+- **Native promptfoo.** `provider.py` runs the pipeline for one golden case; `gen_tests.py` builds one test per golden case (214) with their assertions; `promptfooconfig*.yaml` are ordinary promptfoo configs, so `npx promptfoo view` shows the results in its own report UI.
 - **Nine rule graders:** the Python evaluator's eight, plus `decision_matches_golden` (the verdict, queue and payable against the label, the same fields the golden gate checks). Same hard and soft split.
 - **Negative controls.** The same 12 bad outputs, each of which must be flagged by the grader named for it, plus a clean baseline that must pass. `gate.py` fails if any is missed.
 - **Model-graded rubrics** (`--judge`): faithfulness, neutrality and usefulness through promptfoo's `llm-rubric`, each case passing or failing per rubric. The grader model is set in `promptfooconfig.judge.yaml` (by default your LiteLLM proxy from `.env`). Each rubric must pass on at least 90% of cases.
@@ -104,4 +104,4 @@ Each `evaluate` run is one audit record (`operation: run_narrative_evaluation`) 
 
 - The rule checks are patterns, not understanding. They catch the failure modes listed above, not every bad sentence; that is what the optional judge is for.
 - The judge is a model, so its scores vary a little between runs, and a small model grades a small model. Treat its numbers as a trend and its low-scoring cases as a reading list, not a verdict.
-- The 175 cases are the golden set, labeled by the people who wrote the rules (20 + 12 by hand, the rest by an independent oracle written from the same rules). They measure wording on the cases we thought of. The live-model results in this document were measured on the earlier 32-case set.
+- The 214 cases are the golden set, labeled by the people who wrote the rules (20 + 12 by hand, the rest by an independent oracle written from the same rules). They measure wording on the cases we thought of. The live-model results in this document were measured on the earlier 32-case set.

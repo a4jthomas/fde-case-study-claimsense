@@ -142,7 +142,7 @@ The API reads its key file at start, so restart it after minting: `dc restart ap
 
 ## 9. Check Bedrock, then triage
 
-First prove the role works and the model answers. This pings the model and, if it answers, runs the 175-case golden gate live (a few tens of cents):
+First prove the role works and the model answers. This pings the model and, if it answers, runs the 214-case golden gate live (a few tens of cents):
 
 ```bash
 dc run --rm --entrypoint python agent agent/tools/bedrock_check.py

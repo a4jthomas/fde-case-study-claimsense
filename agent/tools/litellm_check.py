@@ -6,7 +6,7 @@ Needs litellm (pip install 'claimsense-agent[litellm]') and CLAIMSENSE_LITELLM_M
 git-ignored .env, in LiteLLM's provider/model form (openai/gpt-4o-mini, anthropic/claude-haiku-4-5, ...). Either
 that provider's own key (OPENAI_API_KEY, ANTHROPIC_API_KEY, AWS_*) is in the environment, or
 CLAIMSENSE_LITELLM_API_BASE (and CLAIMSENSE_LITELLM_API_KEY) point at a LiteLLM proxy. Keys are never printed.
-A full run makes up to 3 model calls per claim over every golden case (about 175), which costs a few cents on a small model.
+A full run makes up to 3 model calls per claim over every golden case (about 214), which costs a few cents on a small model.
 
 Exit codes: 0 gate passed live, 1 gate failed live, 2 cannot reach the model (key, model string, network).
 """

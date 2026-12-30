@@ -17,7 +17,7 @@ ClaimSense runs as an [MCP](https://modelcontextprotocol.io) server, so an MCP c
 | `record_triage_result` | runs the pipeline and records the recommendation through the REST API. Idempotent | API backend, an **agent** key |
 | `get_triage_result` | the latest recorded result for a claim | API backend |
 | `get_decision` | the decision a person recorded, if any | API backend |
-| `run_golden_eval` | the golden gate (`golden` 175 cases or `smoke` 20 claims); reports `gate: PASS` or `FAIL` and the failures | live brain needs `CLAIMSENSE_MCP_ALLOW_LIVE_EVAL=1` |
+| `run_golden_eval` | the golden gate (`golden` 214 cases or `smoke` 20 claims); reports `gate: PASS` or `FAIL` and the failures | live brain needs `CLAIMSENSE_MCP_ALLOW_LIVE_EVAL=1` |
 
 The wording evaluators (`claimsense_agent evaluate` and the promptfoo grader, see [evaluator.md](evaluator.md)) are command-line tools, not MCP tools: they can use a paid model and take minutes, so a client cannot start them from a tool call.
 

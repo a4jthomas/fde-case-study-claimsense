@@ -4,7 +4,7 @@
 
 Needs the SDK (pip install 'claimsense-agent[openai]'), OPENAI_API_KEY and, optionally, CLAIMSENSE_OPENAI_MODEL
 (default gpt-4o-mini). Both settings are read from the environment or from the git-ignored .env. The key is never
-printed. A full run makes up to 3 model calls per claim over every golden case (about 175), which costs a few cents on a small model.
+printed. A full run makes up to 3 model calls per claim over every golden case (about 214), which costs a few cents on a small model.
 
 Exit codes: 0 gate passed live, 1 gate failed live, 2 cannot reach the model (key, model id, network).
 """

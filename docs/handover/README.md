@@ -33,12 +33,12 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 | Item | State | Evidence |
 |---|---|---|
 | 332 agent tests and 101 API tests | pass | `make test`, and CI on every push to `main` |
-| Golden gate | 175 of 175, adversarial 73 of 73 (offline rule-based brain) | `make eval`, [evidence/](../../evidence/EVIDENCE_INDEX.md) |
+| Golden gate | 214 of 214, adversarial 112 of 112 in labelled families (offline rule-based brain) | `make eval`, [evidence/](../../evidence/EVIDENCE_INDEX.md) |
 | Wording evaluators (two, independent) | pass offline; both found the same wording problems on a live model, which a prompt change fixed | `make evaluate`, `make promptfoo` |
 | Success-criteria report | `OVERALL: PASS` | `python agent/tools/report.py` |
 | Access control | the same claim returns 200 to one user and 403 to another, both audited | `make two-user`, [evidence/](../../evidence/EVIDENCE_INDEX.md) |
 | Browser tests | 14 pass | `run-all.ps1 -OnlyE2E` |
-| Live model | `gpt-4o-mini` through a LiteLLM proxy and the OpenAI Agents SDK: gate and evaluators pass (before the 2026-12-29 prompt fix; not re-run since). **Amazon Nova Pro and Nova Lite on Bedrock: live gate 175 of 175, adversarial 73 of 73**, from a laptop and from the AWS server's IAM role | [evidence/](../../evidence/EVIDENCE_INDEX.md) |
+| Live model | `gpt-4o-mini` through a LiteLLM proxy and the OpenAI Agents SDK: gate and evaluators pass (before the 2026-12-29 prompt fix; not re-run since). **Amazon Nova Pro and Nova Lite on Bedrock: live gate 175 of 175, adversarial 73 of 73, on the 175-case set of that date**, from a laptop and from the AWS server's IAM role | [evidence/](../../evidence/EVIDENCE_INDEX.md) |
 | AWS deployment | deployed twice and torn down after each run, nothing is running now (offline brain, then Amazon Nova Pro on Bedrock from the server's IAM role with observability); Grafana reached through a Session Manager port forward; not yet tried on a server: restore and rollback | [deploy/aws/README.md](../../deploy/aws/README.md) |
 | Dashboards | every query returns data on a throwaway Grafana; **not seen in your Grafana** | [03-observability-guide.md](03-observability-guide.md) |
 

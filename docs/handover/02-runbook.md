@@ -230,7 +230,7 @@ The corpus is the set of policy clauses the agent retrieves and cites: `agent/sr
 
 1. **Edit** `clauses.json` on a branch. Keep ids stable where you can: a renamed id changes the citation on every future result and the old results keep the old id.
 2. **Check it loads and retrieves.** From `agent/`: `python -m unittest tests.test_retrieval` (duplicate ids fail the load), then `make test`.
-3. **Run the gate.** `make eval` (the golden gate must still pass, adversarial 73 of 73 with zero tolerance) and `make evaluate` (wording). If a model is in use, run the live gate as well (`make brain-check` or the model's check script, "Switch or change the model" above), because a model's cited clauses are checked against what was retrieved.
+3. **Run the gate.** `make eval` (the golden gate must still pass, adversarial 112 of 112 with zero tolerance) and `make evaluate` (wording). If a model is in use, run the live gate as well with the model required (`make eval-live BRAIN=bedrock`, or `make brain-check` or the model's check script, "Switch or change the model" above), because a model's cited clauses are checked against what was retrieved.
 4. **Record the decision** in `claimsense-engagement/DECISIONS.md`: who approved the new wording and when. Clause text is a policy statement; it is not for the engineering team to approve alone.
 5. **Deploy** like any change (section 7): commit, back up, `git pull`, then rebuild the images that carry the agent (`dc build agent`, and `dc up -d --build` for the exporter). The corpus is read once when a process starts, so a running agent keeps the old clauses until it is restarted. The roll-back is the same as for any release.
 6. **Existing results keep the old citations.** To refresh a claim, void its result and run the agent again. Decided claims are never touched.
@@ -262,7 +262,7 @@ The AWS-specific table is in [deploy/aws/README.md](../../deploy/aws/README.md#i
 
 ```powershell
 make test        # 332 agent + 101 API tests
-make eval        # golden gate: 175 of 175, adversarial 73 of 73
+make eval        # golden gate: 214 of 214, adversarial 112 of 112
 make evaluate    # narrative evaluator: PASS
 python agent/tools/report.py   # OVERALL: PASS
 powershell -ExecutionPolicy Bypass -File .\run-all.ps1 -OnlyE2E   # 14 browser tests

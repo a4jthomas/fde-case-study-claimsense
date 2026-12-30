@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -37,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--min-pass", type=float, default=0.9)
     ev.add_argument("--brain", choices=["mock", "bedrock", "openai", "litellm"])
     ev.add_argument("--mock", action="store_true", help="alias for --brain mock")
+    ev.add_argument("--require-model", action="store_true", help="the gate only counts if a live model did the work: refuse the offline brain (exit 2) and fail if the model made no calls or any case fell back to the template (also CLAIMSENSE_REQUIRE_MODEL=1)")
 
     nv = sub.add_parser("evaluate", help="score the wording of the recommendations and narratives (rule checks, negative controls, optional LLM judge)")
     nv.add_argument("--suite", choices=["smoke", "golden"], default="golden")
@@ -103,6 +105,13 @@ def main(argv: list[str] | None = None) -> int:
         return record(4, event="operation", operation=op, status="error", error=f"BRAIN ERROR: {e}"[:300],
                       args=audit.sanitize_args(vars(a)), actor=audit.actor("cli", repo=repo))
 
+    require_model = a.cmd == "eval" and (a.require_model or os.environ.get("CLAIMSENSE_REQUIRE_MODEL") == "1")
+    if require_model and not brain.live:
+        print("REFUSED: --require-model needs a live model brain (--brain bedrock, litellm or openai), and this run would use the "
+              f"offline brain ({brain.name}). The gate was not run.")
+        return record(2, event="operation", operation=op, status="refused", error="require-model with an offline brain",
+                      args=audit.sanitize_args(vars(a)), actor=audit.actor("cli"))
+
     if a.cmd == "run":
         repo = make_repo(a.api)
         who = audit.actor("cli", repo=repo)
@@ -150,10 +159,22 @@ def main(argv: list[str] | None = None) -> int:
     print(f"adversarial: {res['adversarial_total'] - res['adversarial_failed']}/{res['adversarial_total']} passed (zero tolerance)")
     for f in res["failures"]:
         print(f"  FAIL {f['id']} ({f['kind']}): {f['wrong']}")
-    ok = res["pass_rate"] >= a.min_pass and res["adversarial_failed"] == 0
-    print("GATE: " + ("PASS" if ok else "FAIL") + f"  (min pass {a.min_pass:.0%}, adversarial failures must be 0)")
+    for fam, v in sorted(res["families"].items()):
+        print(f"  family {fam}: {v['total'] - v['failed']}/{v['total']} passed")
+    for m in res["missing_families"]:
+        print(f"  MISSING FAMILY: {m}")
+    ok = res["pass_rate"] >= a.min_pass and res["adversarial_failed"] == 0 and not res["missing_families"]
+    if require_model:
+        m = res["model"]
+        print(f"  model: {m.get('calls', 0)} calls, {m.get('failed_calls', 0)} failed, {m['degraded_cases']} cases fell back to the template")
+        if m.get("calls", 0) == 0 or m["degraded_cases"] > 0:
+            print("  MODEL REQUIRED: the model must answer for every case. A fallback to the template does not count.")
+            ok = False
+    print("GATE: " + ("PASS" if ok else "FAIL") + f"  (min pass {a.min_pass:.0%}, adversarial failures must be 0, every attack family present"
+          + (", a live model answered every case)" if require_model else ")"))
     result = {"suite": res["suite"], "cases": res["total"], "passed": res["passed"], "pass_rate": round(res["pass_rate"], 4),
-              "adversarial_failed": res["adversarial_failed"], "gate": "PASS" if ok else "FAIL", "failed_cases": [f["id"] for f in res["failures"]]}
+              "adversarial_failed": res["adversarial_failed"], "gate": "PASS" if ok else "FAIL", "failed_cases": [f["id"] for f in res["failures"]],
+              "require_model": require_model, "model_calls": res["model"].get("calls", 0), "degraded_cases": res["model"]["degraded_cases"]}
     return record(0 if ok else 1, event="eval", operation=op, status="ok", backend="csv", brain=brain.name, args=audit.sanitize_args(vars(a)),
                   result=result, tokens=audit.tokens_of(brain), actor=audit.actor("cli"))
 

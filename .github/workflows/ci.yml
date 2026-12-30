@@ -42,13 +42,23 @@ jobs:
         working-directory: platform/api
         run: python -m unittest discover -s tests
 
-      - name: Golden gate (175 cases, zero adversarial failures)
+      - name: Golden gate (214 cases, zero adversarial failures, every attack family present)
         working-directory: agent
         env:
           PYTHONPATH: src
         run: |
           python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
           python -m claimsense_agent eval --suite smoke --min-pass 0.9 --mock
+
+      - name: The model-required gate refuses the offline brain (exit 2, gate not run)
+        working-directory: agent
+        env:
+          PYTHONPATH: src
+        run: |
+          set +e
+          python -m claimsense_agent eval --suite golden --mock --require-model
+          rc=$?
+          test "$rc" -eq 2
 
       - name: Narrative evaluator (rule checks and negative controls, offline)
         working-directory: agent
@@ -116,7 +126,7 @@ jobs:
         run: npm test
         working-directory: evals/promptfoo
 
-      - name: Grade the 175 golden cases and the 12 negative controls
+      - name: Grade the 214 golden cases and the 12 negative controls
         run: python evals/promptfoo/gate.py
 
   images:

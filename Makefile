@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user injection-demo list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help eval-live observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user injection-demo list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -19,10 +19,13 @@ list: ## list the 20 seed claim ids
 agent: ## triage one claim (CLAIM=CLM-2024-1800 BRAIN=mock|bedrock)
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --brain $(BRAIN)
 
+eval-live: ## the golden gate with a LIVE model required (BRAIN=bedrock|litellm|openai; sends claim text to the provider and costs money)
+	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite golden --min-pass 0.9 --brain $(or $(BRAIN),litellm) --require-model
+
 tripwire: ## show the output guardrail blocking an uncited payment statement
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent run --claim $(CLAIM) --mock --demo-tripwire
 
-eval: ## the full golden gate (175 cases: 20 real, generated, adversarial incl. poisoned documents)
+eval: ## the full golden gate (214 cases: 20 real, generated, adversarial in labelled families incl. poisoned documents)
 	cd agent && PYTHONPATH=src $(PY) -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 
 evaluate: ## score the wording of every recommendation: rule checks + negative controls (JUDGE=litellm adds the LLM judge)

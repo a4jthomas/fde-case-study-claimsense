@@ -139,7 +139,7 @@ python labs/two_user_access_test.py
 python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 ```
 
-It takes about 20 seconds; talk over it. Point at `suite=golden cases=175 passed=175`, `adversarial: 73/73` and `GATE: PASS`. Say: 175 cases, 73 adversarial of which 41 are poisoned documents, zero adversarial failures allowed. The same 175 also passed on a real model, Amazon Nova Pro ([evidence/16](../../evidence/16-aws-nova-deploy.txt)). Be honest that leakage between adjusters is covered by the separate two-user test.
+It takes about 20 seconds; talk over it. Point at `suite=golden cases=214 passed=214`, `adversarial: 112/112`, the family lines and `GATE: PASS`. Say: 214 cases, 112 adversarial in seven families (injection, poisoned documents, forced decisions, cross-record leakage and more), 49 of them poisoned documents, zero adversarial failures allowed. The same 175 also passed on a real model, Amazon Nova Pro ([evidence/16](../../evidence/16-aws-nova-deploy.txt)). Be honest that leakage between adjusters is covered by the separate two-user test.
 
 ### Segment 5: seeing it work (slide 7, 2 minutes)
 
@@ -175,7 +175,7 @@ Read slide 12 plainly: what is proven and what is not. Slide 13: the first decis
 | Question | Honest answer |
 |---|---|
 | Does it make the decision? | No. It recommends. A person records approved, denied or referred, and the agent cannot. |
-| Can it be tricked by text in a claim? | The input guardrail quarantines instruction-like text, it never reaches a model, and 73 adversarial cases (41 poisoned documents) must all pass. It is rule-based, so a novel phrasing could slip past it: the thresholds and rules after it still hold. |
+| Can it be tricked by text in a claim? | The input guardrail quarantines instruction-like text, it never reaches a model, and 112 adversarial cases (49 poisoned documents) must all pass. It is rule-based, so a novel phrasing could slip past it: the thresholds and rules after it still hold. |
 | Are the thresholds right? | They are our assumptions. Confirming them is the first decision (D1). |
 | What does it cost? | The offline version costs nothing to run. A model brings per-token cost; the dashboard estimates it, and Amazon Nova prices are not yet in the table. |
 | Can it run on real claims? | Not yet. Built and tested on synthetic data. Real data needs the provider's data terms reviewed (D4). |

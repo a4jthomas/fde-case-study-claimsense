@@ -191,5 +191,50 @@ class EnvFileTest(unittest.TestCase):
                     os.environ.pop(k, None)
 
 
+class RequireModelGateTest(unittest.TestCase):
+    """--require-model: the gate only counts if a live model did the work. The offline brain cannot satisfy it."""
+
+    def main(self, *argv, brain=None):
+        from claimsense_agent import cli
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"CLAIMSENSE_AUDIT_LOG": str(Path(tmp) / "a.jsonl")}), \
+                contextlib.redirect_stdout(buf):
+            if brain is not None:
+                with mock.patch.object(cli, "make_brain", return_value=brain):
+                    rc = cli.main(list(argv))
+            else:
+                rc = cli.main(list(argv))
+        return rc, buf.getvalue()
+
+    def test_the_offline_brain_is_refused(self):
+        rc, out = self.main("eval", "--suite", "golden", "--mock", "--require-model")
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", out)
+        self.assertNotIn("GATE:", out)  # the gate was not even run
+
+    def test_the_environment_switch_does_the_same(self):
+        with mock.patch.dict(os.environ, {"CLAIMSENSE_REQUIRE_MODEL": "1"}):
+            rc, _ = self.main("eval", "--suite", "golden", "--mock")
+        self.assertEqual(rc, 2)
+
+    def test_a_live_model_that_answers_every_case_passes(self):
+        fake = FakeCompletion()
+        rc, out = self.main("eval", "--suite", "golden", "--require-model", brain=LiteLLMBrain("m", completion=fake))
+        self.assertEqual(rc, 0, out[-600:])
+        self.assertIn("a live model answered every case", out)
+        self.assertGreater(len(fake.calls), 0)
+
+    def test_a_model_that_fails_does_not_pass(self):
+        broken = LiteLLMBrain("m", completion=FakeCompletion(error=RuntimeError("model down")))
+        rc, out = self.main("eval", "--suite", "golden", "--require-model", brain=broken)
+        self.assertEqual(rc, 1)
+        self.assertIn("MODEL REQUIRED", out)
+        self.assertRegex(out, r"[1-9]\d* cases fell back to the template")
+
+    def test_without_the_flag_the_offline_brain_still_passes_the_gate(self):
+        """The plain gate is the offline gate: it is for CI and for rule changes. The flag is what makes a model mandatory."""
+        rc, _ = self.main("eval", "--suite", "golden", "--mock")
+        self.assertEqual(rc, 0)
+
 if __name__ == "__main__":
     unittest.main()

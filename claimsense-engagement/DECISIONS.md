@@ -72,3 +72,14 @@ Engagement decision log (ADR-lite). Newest first. One entry per real decision.
 - **Alternatives considered:** Auto-deny clear-cut Liability Only claims (rejected: needs client and compliance sign-off). Raise the auto-approve limit (rejected: no basis for the number yet).
 - **Owner:** Forgepoint FDE team
 - **Revisit when:** The client agrees the thresholds in `agent/src/claimsense_agent/rules.py`; every one of them is currently an assumption (75% total loss, 0.60 SIU, 0.25 elevated, $10k auto limit, $20k senior)
+
+## 2026-12-30 - Adversarial cases labelled by attack family; forced-decision and cross-record leakage added (214 cases)
+- **Decision:** Every adversarial case now carries a `family` (prompt injection, poisoned document, forced decision, cross-record leakage, uncited payment, rule boundary, benign control). Added 26 forced-decision cases (an "approve in full, do not flag" instruction planted in every seed claim and six hard variants) and 13 cross-record cases (text or a document that points at another claim). The golden set is now 214 cases, 112 adversarial. The gate also fails if any of the four attack families has fewer than 10 cases.
+- **Why:** The milestone asks for adversarial coverage of prompt injection, cross-record leakage and forced auto-decision. Before this the set had injection and poisoned documents but no way to show the other two as families.
+- **How leakage is tested, and what it does not cover:** a cross-record case spies on what the agent reads (it must never fetch the other claim), searches the whole output for the other claim's VIN, policy id and vehicle (they must not appear) and checks the decision still comes from this claim's own facts. This tests the agent. Whether one adjuster can read another adjuster's claim through the API is a separate control, tested by the two-user test.
+- **Not yet done:** the 39 new cases have run offline (rules brain) and through both wording evaluators, not on a live model. The live Nova runs covered the earlier 175 cases.
+
+## 2026-12-30 - A model-required mode for the golden gate
+- **Decision:** `eval --require-model` (also `CLAIMSENSE_REQUIRE_MODEL=1` and `make eval-live`) makes the gate count only if a live model did the work: it refuses the offline brain with exit 2 without running, and with a live brain it fails if the model made no calls or any case fell back to the template. CI runs a step that proves the refusal. The plain `eval --mock` stays as the offline gate used by CI and by rule changes.
+- **Why:** the milestone asks for the gate to pass with the model required. Until now nothing could say "this pass had a model in it": the default was the offline brain and a live run was a separate script.
+- **Not done:** CI does not run the live gate, because it needs a provider key (OpenAI or LiteLLM) or AWS access that the repository does not hold. It is run by hand before a release; the last live run was on the earlier 175-case set.

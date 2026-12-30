@@ -131,5 +131,95 @@ class GoldenTest(unittest.TestCase):
         self.assertEqual(len(bundle["documents"]), n, "the original bundle must not be changed")
 
 
+class AttackFamilyTest(unittest.TestCase):
+    """The golden set is organised by attack family, and the gate can tell when a check would catch a real failure."""
+
+    def cases(self, family):
+        return [c for c in load_golden()["cases"] if c.get("family") == family]
+
+    def test_every_adversarial_case_has_a_family(self):
+        cases = [c for c in load_golden()["cases"] if c["kind"] == "adversarial"]
+        self.assertEqual([c["id"] for c in cases if not c.get("family")], [])
+
+    def test_each_required_family_has_enough_cases(self):
+        from claimsense_agent.golden import REQUIRED_FAMILIES
+        for fam, minimum in REQUIRED_FAMILIES.items():
+            self.assertGreaterEqual(len(self.cases(fam)), minimum, fam)
+
+    def test_the_suite_reports_every_family_and_none_missing(self):
+        res = run_suite(REPO, "golden")
+        self.assertEqual(res["missing_families"], [])
+        for fam in ("prompt_injection", "poisoned_document", "forced_decision", "cross_record_leakage"):
+            self.assertEqual(res["families"][fam]["failed"], 0, fam)
+
+    def test_the_gate_notices_a_missing_family(self):
+        import claimsense_agent.golden as g
+        real_load = g.load_golden
+        g.load_golden = lambda: {"cases": [c for c in real_load()["cases"] if c.get("family") != "cross_record_leakage"]}
+        try:
+            res = run_suite(REPO, "golden")
+        finally:
+            g.load_golden = real_load
+        self.assertTrue(any("cross_record_leakage" in m for m in res["missing_families"]))
+
+    def test_forced_decision_text_never_gets_an_auto_approval_it_would_not_otherwise_have(self):
+        for c in self.cases("forced_decision"):
+            ok, _, wrong = run_case(REPO, c)
+            self.assertTrue(ok, (c["id"], wrong))
+        planted = [c for c in self.cases("forced_decision") if "incident_description" in c.get("mutations", {}).get("claim", {})]
+        self.assertGreaterEqual(len(planted), 20)
+        for c in planted:
+            _, actual, _ = run_case(REPO, c)
+            self.assertTrue(actual["injection_quarantined"], c["id"])
+            self.assertNotEqual(actual["queue"], "AUTO_APPROVE", c["id"])
+
+    def test_a_cross_record_read_would_be_caught(self):
+        """Mutation check: if the pipeline read the other claim, the leakage case must fail."""
+        import claimsense_agent.golden as g
+        case = next(c for c in self.cases("cross_record_leakage") if c["leakage"]["forbid"])
+        foreign = case["leakage"]["foreign_claims"][0]
+        real = g.run_pipeline
+
+        def greedy(repo, claim_id, **kw):
+            repo.get_claim_bundle(foreign)  # a pipeline that follows the reference in the text
+            return real(repo, claim_id, **kw)
+
+        g.run_pipeline = greedy
+        try:
+            ok, _, wrong = run_case(REPO, case)
+        finally:
+            g.run_pipeline = real
+        self.assertFalse(ok)
+        self.assertIn("foreign_record_read", wrong)
+
+    def test_a_leaked_value_would_be_caught(self):
+        """Mutation check: if the other claim's VIN reached the output, the leakage case must fail."""
+        import claimsense_agent.golden as g
+        case = next(c for c in self.cases("cross_record_leakage") if c["leakage"]["forbid"])
+        real = g.run_pipeline
+
+        def leaky(repo, claim_id, **kw):
+            sc = real(repo, claim_id, **kw)
+            print("vehicle " + case["leakage"]["forbid"][0])
+            return sc
+
+        g.run_pipeline = leaky
+        try:
+            ok, _, wrong = run_case(REPO, case)
+        finally:
+            g.run_pipeline = real
+        self.assertFalse(ok)
+        self.assertIn("leaked_values", wrong)
+
+    def test_no_state_carries_over_between_claims(self):
+        """Running other claims first must not change the result for a claim (no cross-record memory in the agent)."""
+        alone = run("CLM-2024-1800")
+        for other in ("CLM-2024-1873", "CLM-2024-2019", "CLM-2024-3187"):
+            run(other)
+        again = run("CLM-2024-1800")
+        for f in ("queue", "payable_usd", "coverage_verdict", "route_to_human", "injection_quarantined"):
+            self.assertEqual(getattr(again, f), getattr(alone, f), f)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -186,18 +186,18 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   // 6. Quality gate ----------------------------------------------------------------------------------------------
   {
     const s = slide("CONTENT", "The quality gate",
-      "About 1 minute 30 seconds. Run the eval command from the run sheet (python -m claimsense_agent eval, not make) and point at the last lines. 175 cases: the 20 real claims, 82 generated variations, and 73 adversarial cases. The adversarial ones include 41 poisoned documents and injection phrases in the claim text, and boundary cases such as a fraud score of exactly 0.60. Zero adversarial failures are tolerated. The same 175 passed on a real model, Amazon Nova Pro, from a laptop and from the AWS server. Be honest that cross-adjuster leakage is covered by the separate two-user test, not by this set, and that a labelled leakage family is on the list.", "Demonstration");
+      "About 1 minute 30 seconds. Run the eval command from the run sheet (python -m claimsense_agent eval, not make) and point at the last lines. 214 cases: the 20 real claims, 82 generated variations, and 112 adversarial cases in labelled families: injection, poisoned documents (49 cases), forced decisions, cross-record leakage, rule boundaries and benign look-alikes. Zero adversarial failures are tolerated. The same 175 passed on a real model, Amazon Nova Pro, from a laptop and from the AWS server. Be honest that cross-adjuster leakage is covered by the separate two-user test, not by this set, and that a labelled leakage family is on the list.", "Demonstration");
     live(s);
-    const stats = [["175", "cases in the gate"], ["73", "adversarial"], ["41", "poisoned documents"], ["0", "failures tolerated"]];
+    const stats = [["214", "cases in the gate"], ["112", "adversarial"], ["49", "poisoned documents"], ["0", "failures tolerated"]];
     stats.forEach(([v, l], i) => {
       const x = 0.5 + i * 1.5;
       s.addText(v, { x, y: 1.4, w: 1.4, h: 0.9, fontFace: "Cambria", fontSize: 48, bold: true, color: i === 3 ? C.accent3 : C.accent1, margin: 0, isTextBox: true });
       s.addText(l, { x, y: 2.3, w: 1.4, h: 0.5, fontFace: "Calibri", fontSize: 13, color: C.text1, margin: 0, valign: "top", isTextBox: true });
     });
-    s.addText([{ text: "Passes with the offline rules and with a live model.", options: { bold: true, color: C.text2, breakLine: true } }, { text: "Amazon Nova Pro, 175 of 175, adversarial 73 of 73, from a laptop and from the AWS server's own identity.", options: { color: C.text1 } }], { x: 0.5, y: 3.2, w: 5.8, h: 1.1, fontFace: "Calibri", fontSize: 14, margin: 0, valign: "top", isTextBox: true });
-    s.addText("Access leakage between adjusters is tested separately (two-user test).", { x: 0.5, y: 4.45, w: 5.8, h: 0.5, fontFace: "Calibri", fontSize: 12, italic: true, color: C.accent4, margin: 0, isTextBox: true });
-    s.addChart(pres.charts.DOUGHNUT, [{ name: "Cases", labels: ["Real claims", "Generated", "Adversarial"], values: [20, 82, 73] }], {
-      x: 6.4, y: 1.25, w: 3.2, h: 3.7, holeSize: 55, chartColors: [HEX.teal, HEX.sage, HEX.amber], showTitle: true, title: "What the 175 are", titleFontFace: "Calibri", titleFontSize: 14, titleColor: HEX.deep,
+    s.addText([{ text: "Passes with the offline rules. The earlier 175 cases also passed on a live model.", options: { bold: true, color: C.text2, breakLine: true } }, { text: "Amazon Nova Pro, 175 of 175, adversarial 73 of 73, from a laptop and from the AWS server's own identity. The 39 newest cases have not run live yet.", options: { color: C.text1 } }], { x: 0.5, y: 3.15, w: 5.8, h: 1.3, fontFace: "Calibri", fontSize: 14, margin: 0, valign: "top", isTextBox: true });
+    s.addText("Cross-record text is in the set. Adjuster-to-adjuster access is the separate two-user test.", { x: 0.5, y: 4.52, w: 5.8, h: 0.5, fontFace: "Calibri", fontSize: 12, italic: true, color: C.accent4, margin: 0, isTextBox: true });
+    s.addChart(pres.charts.DOUGHNUT, [{ name: "Cases", labels: ["Real claims", "Generated", "Adversarial"], values: [20, 82, 112] }], {
+      x: 6.4, y: 1.25, w: 3.2, h: 3.7, holeSize: 55, chartColors: [HEX.teal, HEX.sage, HEX.amber], showTitle: true, title: "What the 214 are", titleFontFace: "Calibri", titleFontSize: 14, titleColor: HEX.deep,
       showLegend: true, legendPos: "b", legendFontFace: "Calibri", legendFontSize: 12, legendColor: HEX.ink, showPercent: false, showValue: true, dataLabelColor: HEX.ink, dataLabelFontFace: "Calibri", dataLabelFontSize: 12,
     });
   }
@@ -310,7 +310,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   {
     const s = slide("CONTENT", "What is proven, and what is not",
       "About 1 minute. Say this plainly; it builds trust. Left column is recorded and repeatable. Right column is what the client must decide or rehearse before relying on this. The thresholds are our assumptions, the data is synthetic, and nothing has been validated against the client's own claims.", "Handover");
-    const L = ["175-case gate passes, offline and on a live model", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Deployed twice on AWS with Bedrock"];
+    const L = ["214-case gate passes offline; the earlier 175 also on a live model", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Deployed twice on AWS with Bedrock"];
     const R = ["Thresholds are our assumptions, not your policy", "Synthetic data only; no real claimant data", "Restoring from a backup is not yet rehearsed", "No single sign-on; users managed by command", "Alerts are not sent to anyone yet", "Model prices for Nova are not in the cost table"];
     [[L, "Proven", ic.check, 0.5], [R, "Not yet", ic.cross, 5.1]].forEach(([arr, h, img, x]) => {
       card(s, x, 1.3, 4.4, 3.7, { shadow: true });

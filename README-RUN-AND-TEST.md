@@ -181,7 +181,7 @@ python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 cd ..
 ```
 
-The set holds 175 cases: the 20 seed claims, 82 generated boundary and evidence cases, and 73 adversarial cases (injections in the claim text, **41 with a poisoned claim document**, boundaries and benign near-misses). Pass: `cases=175 passed=175 pass_rate=100.0%`, `adversarial: 73/73 passed (zero tolerance)` and `GATE: PASS`. The command exits with code 1 if the gate fails, which is what stops CI from building images.
+The set holds 214 cases: the 20 seed claims, 82 generated boundary and evidence cases, and 112 adversarial cases in labelled families: prompt injection (16), poisoned documents (35), forced decisions (26), cross-record leakage (13), rule boundaries (9), benign near-misses that must not be quarantined (12) and the uncited-payment tripwire (1). **49 of them poison a claim document.** A cross-record case also checks that the agent never reads the other claim and that none of its values appear in the output. Pass: `cases=214 passed=214 pass_rate=100.0%`, `adversarial: 112/112 passed (zero tolerance)`, one `family` line each and `GATE: PASS`. The gate also fails if any of the four attack families (injection, poisoned document, forced decision, cross-record leakage) has fewer than 10 cases. The command exits with code 1 if the gate fails, which is what stops CI from building images.
 
 ### 5. The narrative evaluator (is the wording right?)
 
@@ -192,7 +192,7 @@ python -m claimsense_agent evaluate --mock --suite golden
 cd ..
 ```
 
-The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 175 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
+The golden gate checks what the agent decided. This checks what it **wrote**: it runs the same 214 cases and scores the recommendation text (and a live model's claim summary) with eight rule checks: no invented dollar amounts, valid policy citations, no contradiction of the verdict, no repeated injection text, no decision stated as already taken, a neutral summary, summary figures that come from the claim, and clean formatting. It then feeds 12 deliberately bad outputs through the same checks and requires every one to be caught. Pass: `hard-check failures: 0`, `negative controls: 12/12 bad outputs caught` and `EVALUATOR: PASS`. It exits with code 1 if it fails. Details: [docs/evaluator.md](docs/evaluator.md).
 
 ### 5b. Optional: the second evaluator, built on promptfoo
 
@@ -229,7 +229,7 @@ Pass: `14 passed`. It takes one to two minutes. The tests start their own throwa
 | 1 | Agent tests | 332 tests OK (16 skipped without the SDK) |
 | 2 | API tests | 101 tests OK |
 | 3 | Two-user access test | `TWO-USER ACCESS TEST: PASS` |
-| 4 | Golden gate | 175 of 175, adversarial 73 of 73, `GATE: PASS` |
+| 4 | Golden gate | 214 of 214, adversarial 112 of 112, every family listed, `GATE: PASS` |
 | 5 | Narrative evaluator | `EVALUATOR: PASS`, 12 of 12 negative controls caught |
 | 6 | Criteria report | `OVERALL: PASS` |
 | 7 | Browser tests | 14 passed |
@@ -410,13 +410,15 @@ cd ..
 
 Pass: the banner shows `brain=litellm:openai/gpt-4o-mini`, a `narrative:` line written by the model appears, the recommendation has `"recommendation_source": "model"`, the payable is still `$2,700` and every check at the end says `PASS`. If you instead see `BLOCK model unavailable`, the claim still completes safely with the templated wording; the message after it says why (for example `expected to start with 'sk-'` means the key is not a virtual key). Any other claim id works the same way (`python -m claimsense_agent list` shows them).
 
-**Run the whole golden gate with the live model** (175 cases, up to three model calls each, so about 500 calls and a few tens of cents; it sends claim text to your provider), from the repository root:
+**Make the live model mandatory.** The plain gate (`eval --mock`) is the offline gate. To require that a real model did the work, add `--require-model` (or set `CLAIMSENSE_REQUIRE_MODEL=1`, or run `make eval-live BRAIN=bedrock`): the gate refuses the offline brain with exit code 2 and without running, and with a live brain it also fails if the model made no calls or if any case fell back to the template because the model failed. It prints `model: N calls, 0 failed, 0 cases fell back to the template` and `GATE: PASS (... a live model answered every case)`. CI proves the refusal on every push; it cannot run the live gate, because that needs your provider's key.
+
+**Run the whole golden gate with the live model** (214 cases, up to three model calls each, so about 650 calls and a few tens of cents; it sends claim text to your provider), from the repository root:
 
 ```powershell
 python agent/tools/litellm_check.py
 ```
 
-Pass: `model answered`, then `cases=175 passed=175` and `LIVE GATE: PASS`. It was verified twice with `gpt-4o-mini` through the proxy on the earlier 32-case set (32/32, adversarial 12/12); it has not been rerun on the 175-case set. Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this, and to keep a recommendation worded as a recommendation ("Recommend coverage denial") rather than a decision ("Coverage is denied"). The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
+Pass: `model answered`, then `cases=214 passed=214` and `LIVE GATE: PASS`. It was verified twice with `gpt-4o-mini` through the proxy on the earlier 32-case set (32/32, adversarial 12/12); it has not been rerun on the 214-case set. Model output varies a little from run to run, so an occasional miss is possible; if a denial is reworded with a payment word and no citation, the tripwire withholds it and the claim goes to a human, which fails safe but counts as a gate miss. The draft prompt tells the model not to use payment words in denials to avoid this, and to keep a recommendation worded as a recommendation ("Recommend coverage denial") rather than a decision ("Coverage is denied"). The default stays the offline mock brain; nothing above runs unless you pass `--brain litellm` or use this tool.
 
 **Evaluate a live model's wording, with an LLM judge** (about 130 model calls, a few cents; it sends the recommendation text, the claim text and the computed facts to your provider). From the repository root:
 
@@ -449,7 +451,7 @@ pip install boto3
 python agent/tools/bedrock_check.py
 ```
 
-Pass: `model answered`, then `LIVE GATE: PASS` (verified on Nova Pro and Nova Lite: 175 of 175, adversarial 73 of 73, [evidence/14-bedrock-nova-live.txt](evidence/14-bedrock-nova-live.txt)). Exit code 2 means the model could not be reached: the message says whether it is permissions (`AccessDeniedException`), a wrong model id (`ResourceNotFoundException`) or the Region. To try another model, set it first: `$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-lite-v1:0"`.
+Pass: `model answered`, then `LIVE GATE: PASS` (verified on Nova Pro and Nova Lite on the earlier 175-case set: 175 of 175, adversarial 73 of 73, [evidence/14-bedrock-nova-live.txt](evidence/14-bedrock-nova-live.txt)). Exit code 2 means the model could not be reached: the message says whether it is permissions (`AccessDeniedException`), a wrong model id (`ResourceNotFoundException`) or the Region. To try another model, set it first: `$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-lite-v1:0"`.
 
 **Triage one claim with the Bedrock model.** The command line does not read `aws.env`, so load it into this shell first, then run from the `agent` folder:
 
@@ -471,7 +473,7 @@ python -m claimsense_agent evaluate --brain bedrock --judge bedrock
 cd ..
 ```
 
-Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified on Nova Pro: 0 hard failures, 12 of 12 controls, judge 175 of 175). The `deploy/aws/` runbook shows how to host the whole stack with Bedrock.
+Pass: `hard-check failures: 0` and `EVALUATOR: PASS` (verified on Nova Pro: 0 hard failures, 12 of 12 controls, judge 175 of 175, on the earlier 175-case set). The `deploy/aws/` runbook shows how to host the whole stack with Bedrock.
 
 ---
 
