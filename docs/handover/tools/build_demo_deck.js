@@ -194,7 +194,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
       s.addText(v, { x, y: 1.4, w: 1.4, h: 0.9, fontFace: "Cambria", fontSize: 48, bold: true, color: i === 3 ? C.accent3 : C.accent1, margin: 0, isTextBox: true });
       s.addText(l, { x, y: 2.3, w: 1.4, h: 0.5, fontFace: "Calibri", fontSize: 13, color: C.text1, margin: 0, valign: "top", isTextBox: true });
     });
-    s.addText([{ text: "Passes with the offline rules. The earlier 175 cases also passed on a live model.", options: { bold: true, color: C.text2, breakLine: true } }, { text: "Amazon Nova Pro, 175 of 175, adversarial 73 of 73, from a laptop and from the AWS server's own identity. The 39 newest cases have not run live yet.", options: { color: C.text1 } }], { x: 0.5, y: 3.15, w: 5.8, h: 1.3, fontFace: "Calibri", fontSize: 14, margin: 0, valign: "top", isTextBox: true });
+    s.addText([{ text: "Passes with the offline rules and with a live model that is required to answer.", options: { bold: true, color: C.text2, breakLine: true } }, { text: "Amazon Nova Pro: 214 of 214, adversarial 112 of 112, 427 model calls, none failed. The AWS server's own identity passed the earlier 175.", options: { color: C.text1 } }], { x: 0.5, y: 3.15, w: 5.8, h: 1.3, fontFace: "Calibri", fontSize: 14, margin: 0, valign: "top", isTextBox: true });
     s.addText("Cross-record text is in the set. Adjuster-to-adjuster access is the separate two-user test.", { x: 0.5, y: 4.52, w: 5.8, h: 0.5, fontFace: "Calibri", fontSize: 12, italic: true, color: C.accent4, margin: 0, isTextBox: true });
     s.addChart(pres.charts.DOUGHNUT, [{ name: "Cases", labels: ["Real claims", "Generated", "Adversarial"], values: [20, 82, 112] }], {
       x: 6.4, y: 1.25, w: 3.2, h: 3.7, holeSize: 55, chartColors: [HEX.teal, HEX.sage, HEX.amber], showTitle: true, title: "What the 214 are", titleFontFace: "Calibri", titleFontSize: 14, titleColor: HEX.deep,
@@ -310,7 +310,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   {
     const s = slide("CONTENT", "What is proven, and what is not",
       "About 1 minute. Say this plainly; it builds trust. Left column is recorded and repeatable. Right column is what the client must decide or rehearse before relying on this. The thresholds are our assumptions, the data is synthetic, and nothing has been validated against the client's own claims.", "Handover");
-    const L = ["214-case gate passes offline; the earlier 175 also on a live model", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Deployed twice on AWS with Bedrock"];
+    const L = ["214-case gate passes offline and live on Nova Pro", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Deployed twice on AWS with Bedrock"];
     const R = ["Thresholds are our assumptions, not your policy", "Synthetic data only; no real claimant data", "Restoring from a backup is not yet rehearsed", "No single sign-on; users managed by command", "Alerts are not sent to anyone yet", "Model prices for Nova are not in the cost table"];
     [[L, "Proven", ic.check, 0.5], [R, "Not yet", ic.cross, 5.1]].forEach(([arr, h, img, x]) => {
       card(s, x, 1.3, 4.4, 3.7, { shadow: true });

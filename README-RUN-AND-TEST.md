@@ -451,7 +451,7 @@ pip install boto3
 python agent/tools/bedrock_check.py
 ```
 
-Pass: `model answered`, then `LIVE GATE: PASS` (verified on Nova Pro and Nova Lite on the earlier 175-case set: 175 of 175, adversarial 73 of 73, [evidence/14-bedrock-nova-live.txt](evidence/14-bedrock-nova-live.txt)). Exit code 2 means the model could not be reached: the message says whether it is permissions (`AccessDeniedException`), a wrong model id (`ResourceNotFoundException`) or the Region. To try another model, set it first: `$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-lite-v1:0"`.
+Pass: `model answered`, then `LIVE GATE: PASS` (verified on Nova Pro and Nova Lite on the earlier 175-case set: 175 of 175, adversarial 73 of 73, and on Nova Pro with `--require-model` on the 214-case set on 2026-12-30: 214 of 214, adversarial 112 of 112, [evidence/18-live-gate-nova-pro-214.txt](evidence/18-live-gate-nova-pro-214.txt); [evidence/14-bedrock-nova-live.txt](evidence/14-bedrock-nova-live.txt)). Exit code 2 means the model could not be reached: the message says whether it is permissions (`AccessDeniedException`), a wrong model id (`ResourceNotFoundException`) or the Region. To try another model, set it first: `$env:CLAIMSENSE_BEDROCK_MODEL = "amazon.nova-lite-v1:0"`.
 
 **Triage one claim with the Bedrock model.** The command line does not read `aws.env`, so load it into this shell first, then run from the `agent` folder:
 

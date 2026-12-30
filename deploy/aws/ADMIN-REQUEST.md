@@ -13,7 +13,7 @@
 | Earlier tries: Llama 3.3 70B and Llama 4 Maverick, DeepSeek R1, Qwen3 Next 80B | `AccessDeniedException` |
 | `ListFoundationModels`, `ListInferenceProfiles` | `AccessDeniedException` (not needed: model ids are given directly) |
 
-On Nova Pro and Nova Lite the full live quality gate passes: **175 of 175 cases, 73 of 73 adversarial** (the golden set has since grown to 214), and the wording evaluator passes on Nova Pro. Nova needed no model-access form or Marketplace subscription.
+On Nova Pro and Nova Lite the full live quality gate passes: **175 of 175 cases, 73 of 73 adversarial** (the golden set has since grown to 214, and all 214 passed live on Nova Pro on 2026-12-30), and the wording evaluator passes on Nova Pro. Nova needed no model-access form or Marketplace subscription.
 
 ## What the user's permission looks like
 
