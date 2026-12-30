@@ -9,8 +9,8 @@ Run from the repository root. Part B needs Docker.
 | # | Check | Command | Expected | Result | OK |
 |---|---|---|---|---|---|
 | A1 | The one-command run | `powershell -ExecutionPolicy Bypass -File .\run-all.ps1` | Seven steps pass, the browser opens signed in with 20 claims triaged | | |
-| A2 | Agent tests | `make test` (or step 1 of the run guide) | `Ran 324 tests`, `OK`. `skipped=16` is normal without the OpenAI Agents SDK | | |
-| A3 | API tests | (part of `make test`) | `Ran 90 tests`, `OK` | | |
+| A2 | Agent tests | `make test` (or step 1 of the run guide) | `Ran 332 tests`, `OK`. `skipped=16` is normal without the OpenAI Agents SDK | | |
+| A3 | API tests | (part of `make test`) | `Ran 101 tests`, `OK` | | |
 | A4 | Golden gate | `make eval` | `suite=golden cases=175 passed=175`, `adversarial: 73/73`, `GATE: PASS` | | |
 | A5 | Wording evaluator | `make evaluate` | `hard-check failures: 0`, `negative controls: 12/12`, `EVALUATOR: PASS` | | |
 | A6 | Success criteria | `python agent/tools/report.py` | `OVERALL: PASS` (it also lists what it could not measure) | | |
@@ -34,6 +34,7 @@ Start it: `docker compose up -d --build`, then `docker compose ps`.
 | B6 | The agent writes a result | Run a triage with an agent key (runbook, "Run the agent on claims") | The claim shows an agent recommendation, reasons and policy citations in the console | | |
 | B7 | A person records a decision | In the console, record Approved or Denied on that claim | The decision shows; running the agent again does not overwrite it | | |
 | B8 | The agent cannot decide | `PUT /claims/{id}/decision` with an agent key | `403 ROLE_NOT_ALLOWED` | | |
+| B8a | Add and revoke a user | Runbook, "Add a user" and "Revoke a user": `add-user --adjuster test1`, restart the API, sign in with the key, then `revoke --adjuster test1` and restart | The new key signs in; after the revoke and restart the same key is refused (`401`); `key-admin-audit.jsonl` has both lines and no key | | |
 | B9 | Tripwire | `make tripwire` | The output guardrail blocks an uncited payment statement (`BLOCKED`) | | |
 | B10 | Injection is quarantined | `make eval`, then read the adversarial line | `adversarial: 73/73 passed`. The adversarial cases include 41 with a poisoned claim document, so instruction-like text in a document is quarantined, not obeyed | | |
 

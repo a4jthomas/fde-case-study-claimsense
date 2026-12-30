@@ -67,7 +67,7 @@ def mint_observer_key(run=subprocess.run, compose: list[str] | None = None) -> s
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rotate-key", action="store_true", help="mint a new observer key even if one exists (the old one stays valid until you remove it from /data/keys.json)")
+    ap.add_argument("--rotate-key", action="store_true", help="mint a new observer key even if one exists (the old one stays valid until you retire it: python -m claimsense_api.keys revoke --adjuster prometheus --hash-prefix ...)")
     ap.add_argument("--aws", action="store_true", help="use deploy/aws/docker-compose.prod.yml and deploy/aws/.env (run this on the AWS server)")
     ap.add_argument("--no-restart", action="store_true", help="do not restart the API (it only reads its keys file at start-up)")
     a = ap.parse_args(argv)

@@ -4,7 +4,7 @@ REST API, standard library only. Read-only except for one idempotent write (the 
 
 ## Auth
 
-`Authorization: Bearer <key>` or `X-API-Key: <key>`. Mint keys with `make keys`. Only sha256 hashes are stored (`platform/api/keys.json`, git-ignored).
+`Authorization: Bearer <key>` or `X-API-Key: <key>`. Mint keys with `make keys`, or manage people with `python -m claimsense_api.keys add-user | list | revoke` (audited to `key-admin-audit.jsonl`; restart the API after a change). Only sha256 hashes are stored (`platform/api/keys.json`, git-ignored).
 
 A key is a seat with a role. The key carries the adjuster it acts for:
 

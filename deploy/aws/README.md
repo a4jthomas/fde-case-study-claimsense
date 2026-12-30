@@ -132,10 +132,10 @@ On first start the API creates **demo** keys (`alice`, `bob`, `lead`, and agent 
 dc logs api | grep CLAIMSENSE_API_KEY
 ```
 
-Copy them somewhere safe, then sign in to the console with the `LEAD` key. The agent only has keys for `alice` and `bob`, so mint an agent key for each other adjuster (carol, david and eve have claims) and save each one as it is printed:
+Copy them somewhere safe, then sign in to the console with the `LEAD` key. The agent only has keys for `alice` and `bob`, so mint an agent key for each other adjuster (carol, david and eve have claims) and save each one as it is printed (`add-user` also writes an audit line to `/data/key-admin-audit.jsonl`):
 
 ```bash
-for a in carol david eve; do dc exec api python -m claimsense_api.keys --adjuster $a --role agent --keys-file /data/keys.json; done
+for a in carol david eve; do dc exec api python -m claimsense_api.keys add-user --adjuster $a --role agent --keys-file /data/keys.json; done
 ```
 
 The API reads its key file at start, so restart it after minting: `dc restart api`.
@@ -217,7 +217,7 @@ Back up `/data` before any update. It holds the key hashes, the API audit log an
 
 - **No AWS keys on the server.** The instance role supplies temporary credentials. Do not put an `aws.env` file, access keys or `~/.aws` credentials on the server or in an image.
 - **The API is private.** Only Caddy publishes ports. Do not add `ports:` to `api` or `web`.
-- **Demo keys are for the demo.** For real use, mint a key per person, and remove the demo seats from `/data/keys.json` (then `dc restart api`).
+- **Demo keys are for the demo.** For real use, `add-user` a key per person, then `revoke` the demo seats (`dc exec api python -m claimsense_api.keys revoke --adjuster alice --keys-file /data/keys.json`, and the same for `bob` and, last, `lead`), then `dc restart api`. See the handover runbook, section 5.
 - **Observability stays private.** Prometheus and Grafana publish on `127.0.0.1` only and the exporter publishes nothing. Do not change those to a public port: the exporter's routes carry claim ids with no login, and Grafana would then be an internet-facing admin page. A test checks the compose file.
 - **One server.** The API keeps state in files. Running two copies would split the audit log and results.
 - **Only Bedrock drafts text.** The verdict, queue and amount still come from the rules, and the citation tripwire still applies. The model sees claim text, which is why the default brain is the offline mock.

@@ -9,7 +9,7 @@ make agent   # triage one claim offline and print the full trace + scorecard
 make eval    # golden gate: 175 cases (20 real, generated boundary/evidence cases, adversarial incl. poisoned documents)
 make evaluate # narrative evaluator: scores the wording, with negative controls
 make promptfoo # a second, independent grader of the wording, built on promptfoo (opt-in install)
-make test    # all unit tests: 323 agent + 90 API
+make test    # all unit tests: 332 agent + 101 API
 make rbac    # two adjusters, same request: one 200, one 403, with the audit log
 make two-user # the same, recorded in full: both requests, both responses, the audit lines
 ```
@@ -108,7 +108,7 @@ The whole stack starts with one command: `docker compose up --build` (console on
 
 ## Honest status
 
-- **Verified here:** the agent, the golden gate (175/175, 73 adversarial), the API, the RBAC boundary (the recorded two-user test), the audit log and the MCP server, via 324 agent tests (16 skipped without the OpenAI Agents SDK), 90 API tests, 14 browser tests and the captured runs in [evidence/](evidence/). One command runs them all: `run-all.ps1` ([README-RUN-AND-TEST.md](README-RUN-AND-TEST.md)).
+- **Verified here:** the agent, the golden gate (175/175, 73 adversarial), the API, the RBAC boundary (the recorded two-user test), the audit log and the MCP server, via 332 agent tests (16 skipped without the OpenAI Agents SDK), 101 API tests, 14 browser tests and the captured runs in [evidence/](evidence/). One command runs them all: `run-all.ps1` ([README-RUN-AND-TEST.md](README-RUN-AND-TEST.md)).
 - **Verified live with a real model:** the LiteLLM brain on `gpt-4o-mini` through a LiteLLM proxy (golden gate 32/32 and both evaluators passing on the earlier 32-case set; not rerun on the 175-case set; before a draft-prompt fix both evaluators failed it on 10 cases, and both records are in [evidence/](evidence/)). The OpenAI Agents SDK brain also passed the live gate. Live runs send claim text to the provider; the default is the offline mock brain.
 - **Verified here (2026-12-20):** every `make` target, run with GNU Make 4.4.1 from Git Bash on Windows: `list`, `agent`, `tripwire`, `eval`, `smoke`, `evaluate`, `promptfoo`, `test`, `rbac`, `two-user`, `report`, `keys`, `api`, `web`, `web-test`, and the optional Postgres path (`db` loaded 15 policies, 20 claims and 74 documents; `db-down` removed it). `brain-check` has since passed live on Amazon Nova (below); `report-live` has not been rerun.
 - **On Windows,** run `make` from Git Bash with `C:\ProgramData\chocolatey\bin` on the PATH (`choco install make`); the Makefile uses `/bin/bash`. A terminal opened before the install will not see it.

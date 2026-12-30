@@ -79,22 +79,43 @@ python -m claimsense_agent run --claim CLM-2024-1800 --api --write
 
 An agent key acts for one adjuster, so it only reaches that adjuster's claims (an out-of-scope claim ends `denied`). On AWS, `deploy/aws/triage-all.sh` triages every adjuster's claims with that adjuster's key. `--write` records the result; without it the run is read-only.
 
-### Add or rotate a user key
+### Add a user, list users, or rotate a key
 
 ```powershell
-docker compose exec api python -m claimsense_api.keys --adjuster carol --role adjuster --keys-file /data/keys.json
+docker compose exec api python -m claimsense_api.keys add-user --adjuster carol --role adjuster --keys-file /data/keys.json
 docker compose restart api
 ```
 
-Roles: `adjuster`, `lead`, `agent`, `observer`. The key is printed **once**; only its hash is stored. Give it to the person over a secure channel. The API reads the key file at start, so restart it after any change. In Git Bash prefix the command with `MSYS_NO_PATHCONV=1`.
+On AWS use `dc exec api ...` and `dc restart api`. In Git Bash prefix the command with `MSYS_NO_PATHCONV=1`.
 
-### Remove a key
+Roles: `adjuster` (that adjuster's claims only), `lead` (all claims, may record a decision), `agent` (the triage agent for one adjuster: reads and writes triage results, cannot record a decision) and `observer` (metrics only). A name starts with a letter or digit and may use letters, digits, `.`, `_` and `-`. The key is printed **once**; only its hash is stored. Give it to the person over a secure channel. The API reads the key file at start, so **restart it** or the new key is refused. A new name only sees claims already assigned to that name in the data.
 
-There is no revoke command. Edit `/data/keys.json` (inside the API container or volume), delete the entry for that person, then `docker compose restart api`. Entries hold only the adjuster, the role and the hash, so if you issued several keys to one seat you cannot tell which is which. In that case remove all of that seat's entries and issue a fresh one.
+See who has a key (names, roles and the first 8 characters of each hash, never a key):
+
+```powershell
+docker compose exec api python -m claimsense_api.keys list --keys-file /data/keys.json
+```
+
+**Rotate a key** without a gap: `add-user` the same adjuster and role again, restart, give the person the new key and wait until they have signed in with it, then run `list` and retire only the old one with `revoke --adjuster NAME --hash-prefix XXXXXXXX` (below), and restart again. Both keys work in between.
+
+The older flag form (`--adjuster NAME --role ROLE`, `--demo`) still works and is what `make keys` uses. It does not write the audit line below.
+
+### Revoke a user
+
+```powershell
+docker compose exec api python -m claimsense_api.keys revoke --adjuster carol --keys-file /data/keys.json                  # every key of carol
+docker compose exec api python -m claimsense_api.keys revoke --adjuster alice --role agent --keys-file /data/keys.json    # only alice's agent key
+docker compose exec api python -m claimsense_api.keys revoke --adjuster carol --hash-prefix 1a2b3c4d --keys-file /data/keys.json   # one key, from `list`
+docker compose restart api
+```
+
+It prints what it removed (role and hash prefix). **The old key keeps working until the API restarts**, because the API reads the key file at start: restart straight away when someone leaves. Nothing else changes: the person's past results, decisions and audit lines stay on file. It refuses to remove the last `lead` key (so you cannot lock everyone out of "all claims"); add another lead first, or pass `--force`. A name with no key is an error and changes nothing. The key file is replaced in one step, so a crash cannot leave a half file.
+
+Every `add-user` and `revoke` appends a line to `key-admin-audit.jsonl` next to the keys file (`/data/key-admin-audit.jsonl` on a server): when, the operating-system user who ran it, the action, the adjuster and role, and the short hash prefix. It never holds a key. Back it up with the data.
 
 ### Remove the demo keys before real use
 
-On first start the API mints demo keys (`alice`, `bob`, `lead`, and agent keys for alice and bob) and prints them in its log. They are for the demo. For real use, mint a key per person and delete the demo entries from `keys.json`.
+On first start the API mints demo keys (`alice`, `bob`, `lead`, and agent keys for alice and bob) and prints them in its log. They are for the demo. For real use, `add-user` a key per person (including a real `lead`), then `revoke` the demo names one by one: `revoke --adjuster alice`, `--adjuster bob`, and `--adjuster lead` last (it will refuse while it is the only lead, so add your own lead first). Restart the API afterwards.
 
 ### Void a bad agent result (roll back one claim)
 
@@ -212,7 +233,7 @@ The AWS-specific table is in [deploy/aws/README.md](../../deploy/aws/README.md#i
 **Before any update, run the gate.** Nothing should be released unless all of these pass:
 
 ```powershell
-make test        # 323 agent + 90 API tests
+make test        # 332 agent + 101 API tests
 make eval        # golden gate: 175 of 175, adversarial 73 of 73
 make evaluate    # narrative evaluator: PASS
 python agent/tools/report.py   # OVERALL: PASS

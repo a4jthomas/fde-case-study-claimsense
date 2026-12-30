@@ -11,7 +11,7 @@ What is **not** proven, not built, or not yours yet, and the decisions the clien
 | D3 | **Agree the service targets:** 99.5% availability, 95% of requests under 500 ms, 99% of agent operations succeeding | They are proposals. Nothing in the charter sets them | IT, claims leadership |
 | D4 | **Choose a model provider and region**, and review its data terms | Claim text goes to the provider when a model brain is on | IT security, compliance |
 | D5 | **Decide the 403 versus 404 policy.** A forbidden claim answers 403 and a missing one 404, which reveals that an id exists | A privacy decision for production | IT security |
-| D6 | **How are keys issued, rotated and revoked, and is single sign-on needed?** Today keys are minted by hand, shown once, and there is no revoke command | Production identity management | IT security |
+| D6 | **How are keys issued, rotated and revoked, and is single sign-on needed?** Keys are added and revoked with `add-user` / `revoke` / `list` (audited), shown once, and take effect at the next API restart; there is no screen for it in the console | Production identity management | IT security |
 | D7 | **Who reads the alerts, and how are they delivered?** Nothing sends them anywhere | An unread alert protects nothing | IT operations |
 | D8 | **Retention and storage of the audit logs and results**, and where the off-server copy lives | The logs are tamper-evident, not tamper-proof | IT, compliance |
 | D9 | **Provide a handling-time baseline** (minutes per claim today, rework rate, cost of a wrongly paid or denied claim) | Without it there is no baseline to show the pilot helped. The success criteria cannot include handling time yet | Claims leadership |
@@ -37,7 +37,7 @@ What is **not** proven, not built, or not yours yet, and the decisions the clien
 | **No alert delivery** | Alerts show in Prometheus and Grafana only. No email, chat, paging or Alertmanager |
 | **No automated rollback** | A person can void an agent result. Rolling back a deployment is manual (check out the earlier commit and rebuild). There is no one-command deployment rollback |
 | **No console button to void or to see guardrail results** | Voiding is a command or an API call. The console shows the recommendation, reasons and citations, not tripwire results. The drill-down dashboard has those |
-| **No key revoke command, no single sign-on** | Remove a key by editing `keys.json`. Demo keys exist until you delete them |
+| **No single sign-on, and user management is a command line** | `add-user`, `list` and `revoke` change the key file and are audited, but a restart is needed for a change to apply, there is no console screen for them, and the demo keys exist until you revoke them |
 | **No high availability** | The API keeps state in files, so it runs as exactly one copy on one server |
 | **No trace viewer or log search** | Step timings are in the drill-down and the audit log. There is no OpenTelemetry or log tool |
 | **No database in the default setup** | The API reads CSV files. A Postgres loader exists but the API does not use it |

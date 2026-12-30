@@ -187,7 +187,7 @@ The cost is **an estimate**: the tokens in each audit record times the list pric
 - **Every scrape is an audit line** (user `prometheus`, role `observer`, action `metrics.read`), like any other call. At the 30-second interval that is about 2,900 lines a day. Raise the interval in `prometheus/prometheus.yml` if that is too many.
 - **The agent exporter has no authentication.** It is not published to the host; only containers on the compose network (Prometheus) can reach it. If you run it yourself, bind it to localhost.
 - **Secrets stay out of git.** `observability/secrets/` ignores everything but its README. Prometheus reads its key from a file; Grafana reads its admin password from a file (`GF_SECURITY_ADMIN_PASSWORD__FILE`). Grafana's telemetry, update checks and news feed are switched off, and sign-up and anonymous access are off.
-- **Rotate the key** with `python observability/setup.py --rotate-key`. The old key stays valid until you delete it from `/data/keys.json` in the API container.
+- **Rotate the key** with `python observability/setup.py --rotate-key`. The old key stays valid until you retire it: `python -m claimsense_api.keys list --keys-file /data/keys.json` to find it, then `revoke --adjuster prometheus --hash-prefix XXXXXXXX`, and restart the API.
 
 ## Limits
 

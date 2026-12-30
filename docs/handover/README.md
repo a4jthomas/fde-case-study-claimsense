@@ -32,7 +32,7 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 
 | Item | State | Evidence |
 |---|---|---|
-| 324 agent tests and 90 API tests | pass | `make test`, and CI on every push to `main` |
+| 332 agent tests and 101 API tests | pass | `make test`, and CI on every push to `main` |
 | Golden gate | 175 of 175, adversarial 73 of 73 (offline rule-based brain) | `make eval`, [evidence/](../../evidence/EVIDENCE_INDEX.md) |
 | Wording evaluators (two, independent) | pass offline; both found the same wording problems on a live model, which a prompt change fixed | `make evaluate`, `make promptfoo` |
 | Success-criteria report | `OVERALL: PASS` | `python agent/tools/report.py` |
