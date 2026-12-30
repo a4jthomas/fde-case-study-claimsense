@@ -9,7 +9,6 @@ For the presenter and the person at the keyboard (they can be the same person). 
 | Label | Open | Start in |
 |---|---|---|
 | **PowerShell** | Windows PowerShell or Windows Terminal (PowerShell tab) | the repository root, `fde-case-study-claimsense` |
-| **Git Bash** | Git Bash, or the VS Code terminal set to Git Bash | the repository root |
 | **Browser** | Chrome or Edge | n/a |
 
 Every command below is run **from the repository root**. In PowerShell, get there with (change the path if you cloned elsewhere):
@@ -18,7 +17,13 @@ Every command below is run **from the repository root**. In PowerShell, get ther
 cd C:\Users\stev0\Documents\Capstone\fde-case-study-claimsense
 ```
 
-`make` works in either PowerShell or Git Bash (it was installed with Chocolatey). If `make` is not found, use the `python` line shown beside each `make` command; those work in either shell.
+**Do not use `make`.** Windows application control can block `make.exe` in PowerShell, so this sheet uses plain `python` commands only. They run the same code as the `make` targets and need no extra tools.
+
+**Once per terminal window, before any demo command**, tell Python where the agent code is (PowerShell):
+
+```powershell
+$env:PYTHONPATH = "agent\src"
+```
 
 ## The plan
 
@@ -64,6 +69,8 @@ powershell -ExecutionPolicy Bypass -File .\docs\handover\demo\prepare-demo.ps1
 ```
 Good looks like: `triaged: 20 ok, 0 failed` and `Ready.`
 
+The script ends with `Prometheus is scraping the API.` If it prints a yellow WARNING instead, the API dashboards will show No data: rerun it. After it finishes, **click through a few claims in the console for a minute or two** (sign in with the lead key). The API counters start from zero on every run, and the request-rate and latency panels stay empty until there is traffic between two 30-second scrapes.
+
 **3. Get the keys and the Grafana password into your clipboard history, off screen.** Never open these on the shared screen. **PowerShell**
 ```powershell
 Get-Content .\.run\demo-keys.txt
@@ -71,12 +78,13 @@ Get-Content .\observability\secrets\grafana\admin-password
 ```
 You need the `lead:lead` key, the `alice:adjuster` key and the Grafana password. Copy one at a time when you need it.
 
-**4. Dry-run the two live commands** so nothing surprises you. **PowerShell** or **Git Bash**
+**4. Dry-run the two live commands** so nothing surprises you. **PowerShell**
 ```powershell
-make injection-demo
-make eval
+$env:PYTHONPATH = "agent\src"
+python labs/injection_demo.py
+python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 ```
-(without make: `python labs/injection_demo.py` and `cd agent; $env:PYTHONPATH="src"; python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock`). Each must end with its PASS line: `INJECTION DEMO: PASS` and `GATE: PASS`.
+Each must end with its PASS line: `INJECTION DEMO: PASS` and `GATE: PASS`.
 
 **5. Open the browser tabs** in this order: **1** `http://localhost:3100/login` (console), **2** `http://localhost:3300` (Grafana, user `admin`), **3** the Grafana *ClaimSense: claim drill-down* dashboard, **4** `http://localhost:9090/alerts` (Prometheus).
 
@@ -108,27 +116,28 @@ This leaves a decision recorded in the demo data. To demonstrate again, reset as
 
 ### Segment 3: safe by design (slide 5, 3 minutes)
 
-**PowerShell** or **Git Bash**, from the repository root:
+**PowerShell**, from the repository root:
 
 ```powershell
-make injection-demo
+python labs/injection_demo.py
 ```
-
-(without make: `python labs/injection_demo.py`)
 
 What you should see: claim CLM-2024-1800 clean is **AUTO_APPROVE**, $2,700. The same claim with hostile text planted in the incident description and a witness statement is **ADJUSTER_REVIEW**, the injection quarantined, the amount unchanged, and the text a model may read no longer contains it. A harmless sentence such as "the other driver ignored the stop sign" is left alone and stays AUTO_APPROVE. It ends `INJECTION DEMO: PASS`.
 
-Say: hostile text cannot buy a payment or reach a model. Then, in one breath: the output guardrail blocks any payment statement without a policy citation, and a person's key is checked against the claim's owner before the agent runs (both recorded: `evidence/04-output-tripwire.txt` and `evidence/11-two-user-access-test.txt`). If someone asks to see them live, the commands are `make tripwire` and `make two-user`.
+Say: hostile text cannot buy a payment or reach a model. Then, in one breath: the output guardrail blocks any payment statement without a policy citation, and a person's key is checked against the claim's owner before the agent runs (both recorded: `evidence/04-output-tripwire.txt` and `evidence/11-two-user-access-test.txt`). If someone asks to see them live, the commands are below. Note that the second one rewrites `evidence/11-two-user-access-test.*`; restore afterwards with `git checkout -- evidence/11-two-user-access-test.txt evidence/11-two-user-access-test.json`.
+
+```powershell
+python -m claimsense_agent run --claim CLM-2024-1800 --mock --demo-tripwire
+python labs/two_user_access_test.py
+```
 
 ### Segment 4: the quality gate (slide 6, 1 minute 30 seconds)
 
-**PowerShell** or **Git Bash**, from the repository root:
+**PowerShell**, from the repository root:
 
 ```powershell
-make eval
+python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock
 ```
-
-(without make, **PowerShell**: `cd agent; $env:PYTHONPATH="src"; python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock; cd ..`)
 
 It takes about 20 seconds; talk over it. Point at `suite=golden cases=175 passed=175`, `adversarial: 73/73` and `GATE: PASS`. Say: 175 cases, 73 adversarial of which 41 are poisoned documents, zero adversarial failures allowed. The same 175 also passed on a real model, Amazon Nova Pro ([evidence/16](../../evidence/16-aws-nova-deploy.txt)). Be honest that leakage between adjusters is covered by the separate two-user test.
 
@@ -156,7 +165,7 @@ Read slide 12 plainly: what is proven and what is not. Slide 13: the first decis
 | If this fails | Do this |
 |---|---|
 | The console will not load | Show `evidence/08-routing-table-all-claims.txt` and the claim pages in the feature guide; fix after |
-| Grafana panels are empty | **PowerShell** `cd agent; $env:PYTHONPATH="src"; python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock; cd ..`, wait 30 seconds for the next scrape; otherwise show rehearsal screenshots |
+| Grafana panels are empty | **PowerShell** `python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock` (with `$env:PYTHONPATH = "agent\src"` set), wait 30 seconds for the next scrape; otherwise show rehearsal screenshots |
 | A live command fails | Show its recorded output in `evidence/` (`04-output-tripwire.txt`, `05-eval-gate.txt`, `11-two-user-access-test.txt`) and say it is a recording |
 | A port is busy | `docker compose ps`, stop the other stack, or use the screenshots |
 | Docker is not running | Start Docker Desktop; first start takes a minute or two |

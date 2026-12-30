@@ -5,7 +5,7 @@
 
   What it does (about 5 minutes after the first image build; the first build is longer):
     1. docker compose up -d --build        the API and the console
-    2. python observability/setup.py       the Prometheus key and the Grafana password; then starts Prometheus,
+    2. python observability/setup.py       a fresh Prometheus key (every run) and the Grafana password; then starts Prometheus,
                                            Grafana and the agent exporter
     3. mints demo keys                     lead, alice and bob (people) and an agent key for each of the five adjusters
     4. triages all 20 claims               with the offline brain (no model, nothing leaves this machine)
@@ -49,10 +49,14 @@ if ($LASTEXITCODE -ne 0) { Fail "docker compose up failed" }
 if (-not (Wait-ApiHealthy 60)) { Fail "the API did not become healthy (docker compose logs api)" }
 
 Step "2. Observability: Prometheus, Grafana and the agent exporter"
-python observability/setup.py
+# Step 1 recreates the API container, which forgets any observer key made before. Always mint a fresh one (setup.py also
+# restarts the API so it knows it), otherwise Prometheus is refused with a 401 and the API dashboards show "No data".
+python observability/setup.py --rotate-key
 if ($LASTEXITCODE -ne 0) { Fail "observability/setup.py failed" }
 docker compose --profile observability up -d
 if ($LASTEXITCODE -ne 0) { Fail "starting the observability profile failed" }
+docker compose --profile observability restart prometheus | Out-Null
+if (-not (Wait-ApiHealthy 40)) { Fail "the API did not come back after minting the observer key" }
 
 Step "3. Mint the demo keys"
 $env:MSYS_NO_PATHCONV = "1"
@@ -91,8 +95,20 @@ Step "5. Record one run of the gate and the evaluator, for the dashboards"
 python -m claimsense_agent eval --suite golden --min-pass 0.9 --mock | Select-Object -Last 3
 python -m claimsense_agent evaluate --mock --suite golden | Select-Object -Last 2
 
+Step "6. Check Prometheus can read the API"
+$apiUp = $false
+for ($i = 0; $i -lt 30 -and -not $apiUp; $i++) {
+  try {
+    $t = (Invoke-RestMethod -Uri "http://localhost:9090/api/v1/targets" -TimeoutSec 5).data.activeTargets | Where-Object { $_.labels.job -eq "api" }
+    if ($t -and $t.health -eq "up") { $apiUp = $true }
+  } catch { }
+  if (-not $apiUp) { Start-Sleep -Seconds 3 }
+}
+if ($apiUp) { Write-Host "Prometheus is scraping the API." }
+else { Write-Host "WARNING: Prometheus cannot scrape the API yet; the API dashboards will show No data (docker compose logs prometheus)." -ForegroundColor Yellow }
+
 Write-Host "`nReady." -ForegroundColor Green
 Write-Host "  Console     http://localhost:3100   (sign in with a key from .run\demo-keys.txt)"
 Write-Host "  Grafana     http://localhost:3300   (user admin, password in observability\secrets\grafana\admin-password)"
 Write-Host "  Prometheus  http://localhost:9090"
-Write-Host "Open the dashboards once now and check every panel shows data."
+Write-Host "The API counters start from zero after this run: click through a few claims in the console for a minute or two, then open the dashboards and check every panel shows data."
