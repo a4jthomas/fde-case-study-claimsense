@@ -209,6 +209,34 @@ The thresholds are in `agent/src/claimsense_agent/rules.py`, with a plain-langua
 3. Run the whole gate (section 7).
 4. Record the decision in `claimsense-engagement/DECISIONS.md`.
 
+### Escalate a flagged claim manually
+
+The agent routes claims it cannot or should not clear to a person: `SIU_REVIEW` (fraud score 0.60 or more), `COVERAGE_REVIEW`, `SENIOR_ADJUSTER` and `ADJUSTER_REVIEW`. It also flags claims whose text was quarantined as instruction-like, and whose draft the output guardrail withheld. **ClaimSense does not notify anyone or open a case anywhere else: it is advisory.** Escalating means a person records the referral on the claim, then hands it over through your normal channel. Who may do what: an adjuster acts on their own claims, a `lead` on all of them.
+
+1. **Find the flagged claims.** In the console, the claims queue shows each claim's agent queue: look for `SIU_REVIEW`, `COVERAGE_REVIEW` and `SENIOR_ADJUSTER`. On the Claim drill-down dashboard, "Failed runs" and the guardrail and quarantine counts show claims where something was withheld. The alert `ClaimSenseGuardrailBlocked` tells you one happened in the last hour.
+2. **Read why.** Open the claim. The agent recommendation lists its reasons and the policy ids it cited, and the claim page shows the documents. Text that was quarantined is marked and was never shown to a model. The drill-down page shows the run's steps and its trace id.
+3. **If the agent's recommendation is wrong or misleading, void it first** ("Void a bad agent result" above). Do this before deciding: once a decision exists the agent can no longer write to the claim, and the decision is final.
+4. **Record the referral.** In the console, Decision, choose **Referred**, and write a note naming the unit (for example SIU), the reason and the claim's trace id. Or by the API: `PUT /api/v1/claims/{id}/decision` with `{"decision": "REFERRED", "note": "..."}`. The first decision wins; a second, different one is refused with `409 DECISION_ALREADY_RECORDED`.
+5. **Hand it over outside the system.** Send the claim id, the trace id and the reasons to the receiving unit by your usual route (email, case system). Nothing in ClaimSense does this for you.
+6. **Check the record.** The API audit log has a `decision.write` line with who recorded it and when. The claim now shows as decided and the agent's later writes are refused with `409 HUMAN_DECISION_PRESENT`.
+
+If the person who should escalate has no key for that claim, a `lead` records the referral. If you want the claim looked at again by the agent instead of referred, void the result, fix the cause, then run the agent again.
+
+### Update the policy corpus
+
+The corpus is the set of policy clauses the agent retrieves and cites: `agent/src/claimsense_agent/policy_corpus/clauses.json` (12 clauses now). Each entry has an `id` (such as `COLL-1`; ids must be unique, and a citation reads `<policy id> §<clause id>`), a `title`, the `text`, and optionally `applies_to` (`COLLISION` or `COMPREHENSIVE`, so a clause only applies to that coverage).
+
+**What the corpus does and does not do.** It decides which clauses are retrieved, shown to a model and cited. **It does not decide amounts, verdicts or queues:** those come from the fixed rules in `rules.py` (see "Change a threshold" above). If a clause change means a coverage rule changed, change `rules.py` too, or the citations will say one thing and the payable amount another.
+
+1. **Edit** `clauses.json` on a branch. Keep ids stable where you can: a renamed id changes the citation on every future result and the old results keep the old id.
+2. **Check it loads and retrieves.** From `agent/`: `python -m unittest tests.test_retrieval` (duplicate ids fail the load), then `make test`.
+3. **Run the gate.** `make eval` (the golden gate must still pass, adversarial 73 of 73 with zero tolerance) and `make evaluate` (wording). If a model is in use, run the live gate as well (`make brain-check` or the model's check script, "Switch or change the model" above), because a model's cited clauses are checked against what was retrieved.
+4. **Record the decision** in `claimsense-engagement/DECISIONS.md`: who approved the new wording and when. Clause text is a policy statement; it is not for the engineering team to approve alone.
+5. **Deploy** like any change (section 7): commit, back up, `git pull`, then rebuild the images that carry the agent (`dc build agent`, and `dc up -d --build` for the exporter). The corpus is read once when a process starts, so a running agent keeps the old clauses until it is restarted. The roll-back is the same as for any release.
+6. **Existing results keep the old citations.** To refresh a claim, void its result and run the agent again. Decided claims are never touched.
+
+Written from the code and checked against it. The edit, the unit test and the gate were not rehearsed on a real change before handover, so do the first one on a test copy.
+
 ## 6. Troubleshooting
 
 | Symptom | Likely cause and fix |

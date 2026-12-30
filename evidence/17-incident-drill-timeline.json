@@ -1,0 +1,234 @@
+{
+  "drill": "bad release shipped, detected by the production alarm, rolled back, recovery verified",
+  "result": {
+    "ok": true,
+    "checks": {
+      "fresh_write_succeeds": true,
+      "recorded_result_readable": true,
+      "health_200": true,
+      "six_consecutive_good_runs": true,
+      "golden_gate_passes": true,
+      "audit_chain_intact": true,
+      "no_new_5xx": true
+    }
+  },
+  "good_commit": "959de89",
+  "alert": "ClaimSenseApiHighErrorRate (production rule: 5xx ratio above 5% for 10 minutes)",
+  "times_utc": {
+    "bad_deploy_start": "2026-12-30T20:36:17Z",
+    "bad_live": "2026-12-30T20:36:23Z",
+    "first_5xx_visible": "2026-12-30T20:36:38Z",
+    "ratio_over_5pct": "2026-12-30T20:37:53Z",
+    "alert_pending": "2026-12-30T20:38:08Z",
+    "alert_firing": "2026-12-30T20:48:09Z",
+    "rollback_start": "2026-12-30T20:48:09Z",
+    "service_up": "2026-12-30T20:48:16Z",
+    "verified": "2026-12-30T20:48:35Z",
+    "alert_cleared": "2026-12-30T20:52:35Z"
+  },
+  "durations_seconds": {
+    "bad_live_to_first_5xx_visible": 15,
+    "bad_live_to_ratio_over_5pct": 90,
+    "bad_live_to_alert_pending": 105,
+    "time_to_detect_bad_live_to_alert_firing": 706,
+    "detect_to_service_restored": 6,
+    "rollback_start_to_service_restored": 6,
+    "service_restored_to_verified": 19,
+    "time_to_verified_recovery_bad_live_to_verified": 732,
+    "time_to_verified_recovery_alert_firing_to_verified": 26,
+    "verified_to_alert_cleared": 240
+  },
+  "unit_tests_would_have_caught_it": true,
+  "load": {
+    "runs": 407,
+    "failed": 234,
+    "failed_between": [
+      "2026-12-30T20:36:22Z",
+      "2026-12-30T20:48:13Z"
+    ]
+  },
+  "metric_snapshots": [
+    {
+      "label": "baseline",
+      "t": "2026-12-30T20:35:52Z",
+      "request_rate_per_s": 1.2795943393187068,
+      "error_ratio_5m": 0.0,
+      "p95_latency_s": 0.004750000000000001
+    },
+    {
+      "label": "error ratio over 5%",
+      "t": "2026-12-30T20:37:53Z",
+      "request_rate_per_s": 1.5412833388694578,
+      "error_ratio_5m": 0.058685577993118666,
+      "p95_latency_s": 0.004761585365853658
+    },
+    {
+      "label": "alert firing",
+      "t": "2026-12-30T20:48:09Z",
+      "request_rate_per_s": 1.7111111111111112,
+      "error_ratio_5m": 0.19264069264069264,
+      "p95_latency_s": 0.00475
+    },
+    {
+      "label": "verified",
+      "t": "2026-12-30T20:48:35Z",
+      "request_rate_per_s": 1.7111174485831426,
+      "error_ratio_5m": 0.19264069264069264,
+      "p95_latency_s": 0.00475
+    },
+    {
+      "label": "end",
+      "t": "2026-12-30T20:52:35Z",
+      "request_rate_per_s": 1.5859513015873015,
+      "error_ratio_5m": 0.036757468843595875,
+      "p95_latency_s": 0.00475
+    }
+  ],
+  "events": [
+    {
+      "t": "2026-12-30T20:30:46Z",
+      "event": "clone the repository into a throwaway folder",
+      "work": "C:\\Users\\stev0\\AppData\\Local\\Temp\\claimsense-drill-lfd1mdgw\\repo"
+    },
+    {
+      "t": "2026-12-30T20:30:48Z",
+      "event": "build and start the API",
+      "good_commit": "959de89"
+    },
+    {
+      "t": "2026-12-30T20:30:54Z",
+      "event": "create the observability secrets and start Prometheus, Grafana and the agent exporter"
+    },
+    {
+      "t": "2026-12-30T20:31:52Z",
+      "event": "stack is up",
+      "claims": 6,
+      "targets": {
+        "agent": "1",
+        "prometheus": "1",
+        "api": "1"
+      }
+    },
+    {
+      "t": "2026-12-30T20:31:52Z",
+      "event": "baseline: steady triage traffic for 4 minutes"
+    },
+    {
+      "t": "2026-12-30T20:35:52Z",
+      "event": "metrics: baseline",
+      "request_rate_per_s": 1.2795943393187068,
+      "error_ratio_5m": 0.0,
+      "p95_latency_s": 0.004750000000000001
+    },
+    {
+      "t": "2026-12-30T20:35:52Z",
+      "event": "baseline runs",
+      "ok": 79,
+      "failed": 0
+    },
+    {
+      "t": "2026-12-30T20:36:17Z",
+      "event": "the API unit tests on the bad commit (the gate this drill pretends was skipped)",
+      "exit_code": 1,
+      "caught": true
+    },
+    {
+      "t": "2026-12-30T20:36:17Z",
+      "event": "deploy the bad release",
+      "bad_commit": "ab749e0"
+    },
+    {
+      "t": "2026-12-30T20:36:23Z",
+      "event": "the bad release is live and answers its health check (impact starts here)"
+    },
+    {
+      "t": "2026-12-30T20:36:38Z",
+      "event": "first 5xx counted by the API metrics"
+    },
+    {
+      "t": "2026-12-30T20:37:53Z",
+      "event": "metrics: error ratio over 5%",
+      "request_rate_per_s": 1.5412833388694578,
+      "error_ratio_5m": 0.058685577993118666,
+      "p95_latency_s": 0.004761585365853658
+    },
+    {
+      "t": "2026-12-30T20:38:08Z",
+      "event": "ClaimSenseApiHighErrorRate is pending"
+    },
+    {
+      "t": "2026-12-30T20:48:09Z",
+      "event": "ClaimSenseApiHighErrorRate is FIRING: detection"
+    },
+    {
+      "t": "2026-12-30T20:48:09Z",
+      "event": "metrics: alert firing",
+      "request_rate_per_s": 1.7111111111111112,
+      "error_ratio_5m": 0.19264069264069264,
+      "p95_latency_s": 0.00475
+    },
+    {
+      "t": "2026-12-30T20:48:09Z",
+      "event": "roll back: git checkout of the last good commit and rebuild the API",
+      "to": "959de89"
+    },
+    {
+      "t": "2026-12-30T20:48:16Z",
+      "event": "the rolled-back API answers its health check"
+    },
+    {
+      "t": "2026-12-30T20:48:18Z",
+      "event": "first checks after rollback",
+      "fresh_write_succeeds": true,
+      "recorded_result_readable": true,
+      "health_200": true
+    },
+    {
+      "t": "2026-12-30T20:48:35Z",
+      "event": "verification checks",
+      "fresh_write_succeeds": true,
+      "recorded_result_readable": true,
+      "health_200": true,
+      "six_consecutive_good_runs": true,
+      "golden_gate_passes": true,
+      "audit_chain_intact": true,
+      "no_new_5xx": true
+    },
+    {
+      "t": "2026-12-30T20:48:35Z",
+      "event": "RECOVERY VERIFIED"
+    },
+    {
+      "t": "2026-12-30T20:48:35Z",
+      "event": "metrics: verified",
+      "request_rate_per_s": 1.7111174485831426,
+      "error_ratio_5m": 0.19264069264069264,
+      "p95_latency_s": 0.00475
+    },
+    {
+      "t": "2026-12-30T20:52:35Z",
+      "event": "ClaimSenseApiHighErrorRate has cleared"
+    },
+    {
+      "t": "2026-12-30T20:52:35Z",
+      "event": "metrics: end",
+      "request_rate_per_s": 1.5859513015873015,
+      "error_ratio_5m": 0.036757468843595875,
+      "p95_latency_s": 0.00475
+    }
+  ],
+  "series": [
+    {
+      "series": "request_rate_per_s",
+      "points": []
+    },
+    {
+      "series": "error_ratio_5m",
+      "points": []
+    },
+    {
+      "series": "p95_latency_s",
+      "points": []
+    }
+  ]
+}

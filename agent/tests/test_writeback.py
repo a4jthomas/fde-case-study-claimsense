@@ -191,6 +191,21 @@ class PipelineWriteTest(unittest.TestCase):
     def test_csv_backend_cannot_write(self):
         self.assertEqual(quiet(CsvRepo()).write_status, "unsupported")
 
+    def test_a_500_from_the_server_is_a_status_not_a_crash(self):
+        # Found by the incident drill: a broken release answered 500, which escaped as a traceback,
+        # so no audit record was written and the agent-side alert never fired.
+        repo = self.repo()
+        repo.write_triage_result = mock.Mock(side_effect=wb.WriteRejected(500, "ERROR", "boom"))
+        self.assertEqual(quiet(repo).write_status, "unavailable")
+        repo.write_triage_result = mock.Mock(side_effect=wb.WriteRejected(400, "BAD", "no"))
+        self.assertEqual(quiet(repo).write_status, "rejected")
+
+    def test_a_500_is_mapped_to_a_rejection_by_the_client(self):
+        res, m = RetryTest().call(RetryTest().repo(), http_error(500, {"code": "INTERNAL"}))
+        self.assertIsInstance(res, wb.WriteRejected)
+        self.assertEqual(res.status, 500)
+        self.assertEqual(m.call_count, 1)
+
 
 class CliTest(unittest.TestCase):
     def test_write_without_api_is_refused(self):

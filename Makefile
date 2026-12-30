@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user injection-demo list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -76,6 +76,9 @@ web-test: ## browser tests for the console (Playwright; first time: cd platform/
 
 rbac: ## the two-adjuster 200/403 demo, self-contained
 	$(PY) labs/rbac_demo.py
+
+injection-demo: ## the same claim clean and with hostile text planted in it: quarantined, never auto-approved
+	$(PY) labs/injection_demo.py
 
 two-user: ## record the same claim requested by two users, with both responses and the audit lines
 	$(PY) labs/two_user_access_test.py

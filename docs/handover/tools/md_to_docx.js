@@ -32,6 +32,8 @@ const OUT = {
   "04-correction-of-errors.md": "04-Correction-of-Errors.docx",
   "05-known-limits-and-open-items.md": "05-Known-Limits-and-Open-Items.docx",
   "06-acceptance-checklist.md": "06-Acceptance-Checklist.docx",
+  "07-demo-run-sheet.md": "07-Demo-Run-Sheet.docx",
+  "08-incident-drill-report.md": "08-Incident-Drill-Report.docx",
 };
 
 const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");

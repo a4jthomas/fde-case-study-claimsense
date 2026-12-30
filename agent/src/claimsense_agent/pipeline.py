@@ -236,6 +236,11 @@ def _write_back(w: Tracer, repo, raw: dict[str, Any], triage, h, brain: Brain, t
     except writeback.WriteUnavailable as e:
         w.event(f"write not completed: {e}", level="block")
         return "unavailable"
+    except writeback.WriteRejected as e:
+        # Any other refusal, such as a 500 from a broken release. It must come back as a status so the
+        # run is audited as write_failed (and the agent-side alert can fire) instead of ending in a traceback.
+        w.event(f"write refused by the claims system: {e}", level="block")
+        return "unavailable" if e.status >= 500 else "rejected"
     w.note(result_id=res.get("result_id"))  # so a bad result can be named exactly when it is voided
     if res.get("replayed"):
         w.event(f"already recorded as {res['result_id']}; nothing written (safe replay)", level="ok")

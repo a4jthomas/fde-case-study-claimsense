@@ -46,6 +46,8 @@ Start it: `docker compose up -d --build`, then `docker compose ps`.
 | C2 | Agent runs are logged | `python -m claimsense_agent audit tail -n 10` (from `agent/` with `PYTHONPATH=src`) | Records with who engaged, the result, the steps, time and token usage | | |
 | C3 | The chain is intact | `python -m claimsense_agent audit verify` | `AUDIT OK: N records, chain intact` | | |
 | C4 | Void a result | Runbook, "Void a bad agent result": preview, then `--yes` | The claim returns to not triaged; the result and the void both stay on file | | |
+| C4a | Escalate a flagged claim | Runbook, "Escalate a flagged claim manually", on a claim in `SIU_REVIEW`: record **Referred** with a note | The claim shows decided as Referred with your note; the API audit log has a `decision.write` line; the agent's next write is refused (`409 HUMAN_DECISION_PRESENT`) | | |
+| C4b | Update the policy corpus (on a test copy) | Runbook, "Update the policy corpus": change one clause, run the retrieval test and `make eval` | The tests and the gate pass; the new text is cited after the agent restarts; revert with git and the gate passes again | | |
 | C5 | Back up | Runbook, "Back up and restore the data" | A dated `.tgz` of the data volume | | |
 | C6 | Restore (rehearsal, **untested until now**) | Restore that file into a scratch volume or a test environment | The claims, results and keys come back. Write down what you had to change in the runbook | | |
 | C7 | Roll the code back (rehearsal, untested until now) | Runbook section 7, in a test environment | The previous commit runs and passes the health check | | |
