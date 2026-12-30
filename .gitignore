@@ -37,3 +37,6 @@ docs/handover/tools/node_modules/
 evals/promptfoo/.promptfoo/
 evals/promptfoo/out/
 evals/promptfoo/out-*.json
+
+# built handover bundle
+dist/

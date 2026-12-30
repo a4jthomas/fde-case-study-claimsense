@@ -1,6 +1,6 @@
 # ClaimSense: client handover pack
 
-Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start here.
+Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-30. Start here.
 
 **In one sentence:** an agent reads each auto claim, checks it against the policy and the documents, and recommends a queue for a person. It never decides a denial, a referral or a large payment. Every step is recorded, and two dashboards show what it did.
 
@@ -27,6 +27,9 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 | 4 | [Correction of errors](04-correction-of-errors.md) | What counts as an error, severity levels, the first response, where the evidence is, how to find the cause, a blank template and a worked example |
 | 5 | [Known limits and open items](05-known-limits-and-open-items.md) | The decisions the client must make, what is not proven, what is not built, and behaviours to know about |
 | 6 | [Acceptance checklist](06-acceptance-checklist.md) | A checklist of commands with expected results, rehearsals still to do, and a sign-off table |
+| 7 | [Demonstration run sheet](07-demo-run-sheet.md) | A 15-minute client demonstration: what to run, from where, what you should see, and what to do if it fails |
+| 8 | [Incident drill report](08-incident-drill-report.md) | The one-page report of the bad-release drill: timeline, time to detect and to verified recovery, what was found |
+| 9 | [Engagement artefacts and acceptance traceability](09-engagement-artefacts.md) | The charter, statement of work, architecture, risks and decisions, and each acceptance criterion tied to its evidence |
 
 ## What was verified, and how
 
@@ -44,7 +47,7 @@ Handover of the ClaimSense auto-claims triage pilot, as of 2026-12-21. Start her
 
 ## Word copies
 
-[word/](word/) has each document above as a Word file (`00-Handover-Index.docx` to `06-Acceptance-Checklist.docx`), for people who work in Word. Keep the files in one folder so the links between them work. The markdown is the source: after editing it, rebuild the Word files with `make handover-docx` (or `cd docs/handover/tools && npm ci && node md_to_docx.js`). Needs Node.js 18 or later.
+[word/](word/) has each document above as a Word file (`00-Handover-Index.docx` to `09-Engagement-Artefacts.docx`), for people who work in Word. Keep the files in one folder so the links between them work. The markdown is the source: after editing it, rebuild the Word files with `make handover-docx` (or `cd docs/handover/tools && npm ci && node md_to_docx.js`). Needs Node.js 18 or later.
 
 ## Where everything else is
 

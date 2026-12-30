@@ -1,6 +1,6 @@
 # Success criteria
 
-Eval-anchored: `[metric] [threshold] [population]`, testable now and at handover. **Proposed**, not yet agreed with the client. The measured column is the pipeline on the 32-case golden set (`make eval`); that set is hand-labeled by us, so it shows the rules run as written, not that they are right.
+Eval-anchored: `[metric] [threshold] [population]`, testable now and at handover. **Proposed**, not yet agreed with the client. The measured column is the pipeline on the 214-case golden set (`make eval`, re-run 2026-12-30; also passed live on Amazon Nova Pro, [evidence/18](../../evidence/18-live-gate-nova-pro-214.txt)). That set is labelled by us (20 real and 12 adversarial cases by hand, the rest by an independent oracle), so it shows the rules run as written, not that they are right.
 
 | # | Criterion | Metric | Threshold | Population | Measured now |
 |---|---|---|---|---|---|

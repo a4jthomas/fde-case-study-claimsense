@@ -8,7 +8,7 @@ CLAIM ?= CLM-2024-1800
 PORT  ?= 3200
 BRAIN ?= mock
 
-.PHONY: help eval-live observe observe-down dashboard handover-docx agent eval evaluate promptfoo smoke test api keys rbac two-user injection-demo list tripwire brain-check report report-live web web-test db db-down
+.PHONY: help eval-live observe observe-down dashboard handover-docx handover-bundle agent eval evaluate promptfoo smoke test api keys rbac two-user injection-demo list tripwire brain-check report report-live web web-test db db-down
 
 help: ## show this list
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ observe-down: ## stop Prometheus, Grafana and the agent exporter (keeps their da
 
 handover-docx: ## rebuild the Word copies of the handover pack (docs/handover/word) from the markdown
 	cd docs/handover/tools && npm ci && node md_to_docx.js
+
+handover-bundle: ## zip the whole handover (documents, Word copies, engagement folder, evidence, demo) with a checksum manifest: dist/ClaimSense-Handover-Bundle.zip
+	$(PY) docs/handover/tools/build_bundle.py
 
 dashboard: ## rebuild both Grafana dashboards (claimsense.json, claimsense-claims.json) from their builders
 	$(PY) observability/build_dashboard.py

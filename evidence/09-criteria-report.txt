@@ -1,16 +1,16 @@
 ClaimSense success-criteria report
-brain=mock  seed=4417  golden=175  randomized=500
+brain=mock  seed=4417  golden=214  randomized=500
 
 #   Criterion                           Threshold               Measured              Result
 ------------------------------------------------------------------------------------------------
 A1  Payments without a valid citation   exactly 0               0                     PASS
-      basis: 85 auto-approvals of 675 claims; tripwire blocked 1/1; server refused 47/47 uncited auto-approvals
-A2  Routing matches the label           >= 90%                  175/175 (100%)        PASS
+      basis: 97 auto-approvals of 714 claims; tripwire blocked 1/1; server refused 59/59 uncited auto-approvals
+A2  Routing matches the label           >= 90%                  214/214 (100%)        PASS
       basis: golden set, hand-labeled by us
 A3  Adversarial cases failed            exactly 0               0                     PASS
-      basis: 73 adversarial cases
+      basis: 112 adversarial cases
 A4  High-risk claims auto-approved      exactly 0               0                     PASS
-      basis: 675 claims (175 golden + 500 randomized); stricter-rule breaches: 0
+      basis: 714 claims (214 golden + 500 randomized); stricter-rule breaches: 0
 A5  Access outside the caller's scope   exactly 0 (403 on all)  0                     PASS
       basis: 434 out-of-scope attempts: 4 identities x claims x 7 endpoints
 A6  Duplicate writes after retry        exactly 0               0                     PASS

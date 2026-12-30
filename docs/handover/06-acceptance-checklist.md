@@ -88,6 +88,10 @@ Start it: `python observability/setup.py` then `docker compose --profile observa
 | F8 | API reference, rules, audit log, data dictionary, evaluators, MCP | [docs/](../) |
 | F9 | Charter, decisions, risks | [claimsense-engagement/](../../claimsense-engagement/) |
 | F10 | Recorded evidence of past runs | [evidence/EVIDENCE_INDEX.md](../../evidence/EVIDENCE_INDEX.md) |
+| F11 | Demonstration run sheet and deck | [07-demo-run-sheet.md](07-demo-run-sheet.md), [demo/](demo/) |
+| F12 | Incident drill report | [08-incident-drill-report.md](08-incident-drill-report.md) |
+| F13 | Engagement artefacts and acceptance traceability | [09-engagement-artefacts.md](09-engagement-artefacts.md) |
+| F14 | Everything above in one zip with a checksum manifest | `python docs/handover/tools/build_bundle.py` (or `make handover-bundle`) writes `dist/ClaimSense-Handover-Bundle.zip`; check `MANIFEST.md` inside it |
 
 ## G. Before real use
 

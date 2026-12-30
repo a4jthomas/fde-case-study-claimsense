@@ -34,6 +34,7 @@ const OUT = {
   "06-acceptance-checklist.md": "06-Acceptance-Checklist.docx",
   "07-demo-run-sheet.md": "07-Demo-Run-Sheet.docx",
   "08-incident-drill-report.md": "08-Incident-Drill-Report.docx",
+  "09-engagement-artefacts.md": "09-Engagement-Artefacts.docx",
 };
 
 const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
