@@ -131,8 +131,8 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   // 3. How one claim flows ----------------------------------------------------------------------------------------
   {
     const s = slide("CONTENT", "How one claim flows",
-      "About 30 seconds. Walk left to right. The teal boxes are fixed code: they set the amounts, the verdict and the queue. The amber box is the only place a model can help, and only with wording; with no model switched on, that step is also code. Both guardrails are code. The last box is a person.", "Opening");
-    const steps = [["Input guardrail", "Quarantines instruction-like text", C.accent1], ["Policy retrieval", "Finds the clauses that apply", C.accent1], ["Fixed rules", "Amounts, verdict, queue", C.accent1], ["Wording", "Optional model; offline by default", C.accent2], ["Output tripwire", "No payment words without a citation", C.accent1]];
+      "About 30 seconds. Walk left to right. The teal boxes are fixed code: they set the amounts, the verdict and the queue. The amber box is the only place a model can help, and only with wording: Amazon Nova Pro on Bedrock is the model the pilot is built and tested with, and if it is unavailable or fails, code writes the wording from a template and the claim still goes to a person. Both guardrails are code. The last box is a person. Today's live steps run the offline template so nothing leaves this machine.", "Opening");
+    const steps = [["Input guardrail", "Quarantines instruction-like text", C.accent1], ["Policy retrieval", "Finds the clauses that apply", C.accent1], ["Fixed rules", "Amounts, verdict, queue", C.accent1], ["Wording", "Amazon Nova Pro; template if it fails", C.accent2], ["Output tripwire", "No payment words without a citation", C.accent1]];
     const w = 1.62, gap = 0.2;
     steps.forEach(([h, t, col], i) => {
       const x = 0.5 + i * (w + gap);

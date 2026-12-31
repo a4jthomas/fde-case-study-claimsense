@@ -57,7 +57,6 @@ services:
       - "443:443"
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/aws/.env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/aws/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data          # the certificate: keep it, or you hit Let's Encrypt rate limits
@@ -79,6 +78,7 @@ services:
     environment:
       CLAIMSENSE_BASE_URL: http://api:3200/api/v1
       CLAIMSENSE_API_KEY:                       # passed through from the shell when set
+      CLAIMSENSE_BRAIN: bedrock                 # the brain on this server is Amazon Nova Pro; --brain mock overrides it
       CLAIMSENSE_BEDROCK_MODEL: ${CLAIMSENSE_BEDROCK_MODEL:-amazon.nova-pro-v1:0}
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
       CLAIMSENSE_AUDIT_LOG: /data/agent-audit.jsonl

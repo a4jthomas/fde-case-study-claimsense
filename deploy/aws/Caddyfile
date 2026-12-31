@@ -4,9 +4,8 @@
 # HTTP the browser drops it and sign-in appears to work but never sticks.
 #
 # Only the console is proxied. The API (web -> api:3200) stays on the private network on purpose.
-{
-	email {$ACME_EMAIL}
-}
+# No contact email is registered with Let's Encrypt, so there are no expiry notices; Caddy renews on its own. To get notices,
+# add a global block here:   { email you@example.com }
 
 {$SITE_ADDRESS} {
 	encode zstd gzip
