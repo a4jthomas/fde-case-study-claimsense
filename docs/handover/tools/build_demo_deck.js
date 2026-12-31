@@ -269,7 +269,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   // 10. Hosting ---------------------------------------------------------------------------------------------------
   {
     const s = slide("CONTENT", "Hosting on AWS with Bedrock",
-      "APPENDIX: skip unless asked (no time in the 15-minute plan). One small server: an HTTPS front door, the console, the private API, and the agent, which calls Amazon Bedrock with the server's own identity so no keys are stored. We deployed it twice, once with the offline brain and once with Amazon Nova Pro, and tore it down after each run. The live gate passed 175 of 175 from the server's own identity. Grafana is reached only through a Session Manager port forward; nothing monitoring-related is public. Nothing is running on AWS today.", "Handover");
+      "APPENDIX: skip unless asked (no time in the 15-minute plan). One small server: an HTTPS front door, the console, the private API, and the agent, which calls Amazon Bedrock with the server's own identity so no keys are stored. We deployed it three times; the first two (offline brain, then Amazon Nova Pro) were torn down. The third is running now at https://54-210-33-139.nip.io for the client to examine: Nova Pro is the default brain, all 20 claims are triaged, and sign-in keys are handed over separately. Grafana is reached only through a Session Manager port forward; nothing monitoring-related is public. It holds only synthetic data and will be torn down later.", "Handover");
     const bx = (x, y, w, h, t, col, tc = C.background1) => { s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.08, fill: { color: col }, line: { color: col } }); s.addText(t, { x, y, w, h, fontFace: "Calibri", fontSize: 13, bold: true, color: tc, align: "center", valign: "middle", margin: 0.05, isTextBox: true }); };
     bx(0.5, 1.5, 1.4, 0.7, "Internet", C.accent4);
     bx(2.2, 1.5, 1.6, 0.7, "HTTPS front door", C.accent1);
@@ -281,7 +281,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
     [[1.9, 1.78, 0.3], [3.8, 1.78, 0.3], [5.5, 1.78, 0.3]].forEach(([x, y, w]) => s.addText("›", { x, y: y - 0.2, w, h: 0.4, fontFace: "Calibri", fontSize: 22, bold: true, color: C.accent4, align: "center", margin: 0, isTextBox: true }));
     s.addText("calls the API", { x: 3.85, y: 2.78, w: 1.9, h: 0.3, fontFace: "Calibri", fontSize: 11, italic: true, color: C.accent4, margin: 0, align: "center", isTextBox: true });
     s.addText("uses the server's identity, no stored keys", { x: 0.5, y: 4.62, w: 4.4, h: 0.3, fontFace: "Calibri", fontSize: 11, italic: true, color: C.accent4, margin: 0, isTextBox: true });
-    const facts = [["One t2.medium", "Ubuntu, Docker Compose, 4 GB"], ["Deployed twice", "Offline brain, then Amazon Nova Pro; torn down after each"], ["Live gate from the server", "175 of 175 with the server's own identity"], ["Console only is public", "Grafana only through a port forward"]];
+    const facts = [["One t2.medium", "Ubuntu, Docker Compose, 4 GB"], ["Running now", "https://54-210-33-139.nip.io, Nova Pro; torn down later"], ["Live gate from the server", "175 of 175 with the server's own identity"], ["Console only is public", "Grafana only through a port forward"]];
     facts.forEach(([h, t], i) => {
       const y = 1.4 + i * 0.9;
       s.addText(h, { x: 7.65, y, w: 1.9, h: 0.3, fontFace: "Calibri", fontSize: 13, bold: true, color: C.text2, margin: 0, isTextBox: true });
@@ -310,7 +310,7 @@ const hhmmss = (iso) => (iso ? iso.slice(11, 19) : "");
   {
     const s = slide("CONTENT", "What is proven, and what is not",
       "About 1 minute. Say this plainly; it builds trust. Left column is recorded and repeatable. Right column is what the client must decide or rehearse before relying on this. The thresholds are our assumptions, the data is synthetic, and nothing has been validated against the client's own claims.", "Handover");
-    const L = ["214-case gate passes offline and live on Nova Pro", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Deployed twice on AWS with Bedrock"];
+    const L = ["214-case gate passes offline and live on Nova Pro", "Hostile text quarantined; uncited payment words blocked", "Adjusters see only their own claims, every call audited", "Error rate, volume and latency watched, with an alarm", "A bad release detected, rolled back and verified", "Running on AWS with Bedrock now"];
     const R = ["Thresholds are our assumptions, not your policy", "Synthetic data only; no real claimant data", "Restoring from a backup is not yet rehearsed", "No single sign-on; users managed by command", "Alerts are not sent to anyone yet", "Model prices for Nova are not in the cost table"];
     [[L, "Proven", ic.check, 0.5], [R, "Not yet", ic.cross, 5.1]].forEach(([arr, h, img, x]) => {
       card(s, x, 1.3, 4.4, 3.7, { shadow: true });

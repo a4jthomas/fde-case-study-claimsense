@@ -158,7 +158,7 @@ Do not run the drill live: the real alarm needs about 12 minutes to fire. Use sl
 
 ### Segment 7: close (slides 12 to 14, 1 minute 30 seconds)
 
-Read slide 12 plainly: what is proven and what is not. Slide 13: the first decision is the thresholds (D1); ask who owns each and by when. Slide 14: three next steps, then questions. AWS hosting and the handover pack (slides 10 and 11) are the appendix: mention in one sentence that the AWS deployment was done twice and torn down, nothing is running there now, and the seven handover documents also exist as Word files.
+Read slide 12 plainly: what is proven and what is not. Slide 13: the first decision is the thresholds (D1); ask who owns each and by when. Slide 14: three next steps, then questions. AWS hosting and the handover pack (slides 10 and 11) are the appendix: mention in one sentence that the AWS deployment is running now at https://54-210-33-139.nip.io for you to examine (synthetic data, keys passed separately, torn down later), and that the handover documents also exist as Word files and as one bundle.
 
 ## D. Fallbacks
 

@@ -38,7 +38,7 @@ Acceptance is signed when A1 to A6 are met in the evidence run **and** the clien
 
 ## 3. Where the build went beyond the statement of work
 
-The statement of work lists a web console, Slack or MCP integrations and a production AWS deployment as **out of scope**. This pilot built a web console, an MCP server, a Prometheus and Grafana observability stack, and an AWS deployment (deployed twice, torn down, nothing running). These are in the pack because they were useful to prove the system, but under the change-control rule in section 7 of the statement of work they are scope changes that **the client has not agreed or priced**. Treat them as a proposal to review, not as delivered scope.
+The statement of work lists a web console, Slack or MCP integrations and a production AWS deployment as **out of scope**. This pilot built a web console, an MCP server, a Prometheus and Grafana observability stack, and an AWS deployment (deployed three times; the first two torn down, the third running now for the client to examine). These are in the pack because they were useful to prove the system, but under the change-control rule in section 7 of the statement of work they are scope changes that **the client has not agreed or priced**. Treat them as a proposal to review, not as delivered scope.
 
 ## 4. The engagement risks, and what the build did about them
 

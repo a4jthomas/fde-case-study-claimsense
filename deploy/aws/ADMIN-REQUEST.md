@@ -57,7 +57,7 @@ If your organization restricts roles with a permissions boundary or a service co
 
 ## Hosting on AWS: what is already confirmed
 
-The stack was deployed on 2026-12-27 and again on 2026-12-29 to **us-east-1** with the permissions the account already has. No further permission is needed for the hosting itself.
+The stack was deployed on 2026-12-27 and 2026-12-29 (each torn down) and a third time on 2026-12-30, left running, to **us-east-1** with the permissions the account already has. No further permission is needed for the hosting itself.
 
 - **Server:** one `t2.medium` (4 GB), Ubuntu 24.04, 30 GB gp3 disk, on the default VPC. `t3.medium` is not on the cohort's allowed list. Anything under 4 GB runs out of memory building the console.
 - **Network:** one security group allowing inbound 80 and 443 only, and one Elastic IP. No SSH.

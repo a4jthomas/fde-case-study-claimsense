@@ -1,0 +1,32 @@
+ClaimSense on AWS: third deployment, left running for client examination
+Launched 2026-12-31 00:03 UTC (2026-12-30 evening US time). Region us-east-1. Checked from this laptop and from the server through Systems Manager.
+
+URL (public, HTTPS):   https://54-210-33-139.nip.io        (login page: /login)
+Data:                  the 20 synthetic claims only. Sign-in keys are passed to the client separately; none is recorded here.
+Brain:                 Amazon Nova Pro (amazon.nova-pro-v1:0), called from the server's own IAM role. No AWS keys on the server.
+
+Resources created (teardown needs every one; see the clean-up section of deploy/aws/README.md):
+  EC2 instance          i-06a8c56118a7e73c2   t2.medium, Ubuntu 24.04, 30 GB gp3, metadata hop limit 2
+  Elastic IP            54.210.33.139         allocation eipalloc id kept in the operator's notes
+  Security group        sg-0e9f1465e44d38f1f  claimsense-web: inbound 80 and 443 only
+  IAM                   role and instance profile claimsense-server (inline bedrock-invoke for the Nova Pro and Nova Lite model ARNs, plus AmazonSSMManagedInstanceCore)
+  S3 bucket             claimsense-deploy-5f9fdb1f  private, public access blocked; holds only the code tarball. Delete it at teardown.
+
+What was checked
+  HTTPS                  GET /login -> 200; certificate from Let's Encrypt for 54-210-33-139.nip.io, verified chain, expires 2027-03-30 (no contact email registered; Caddy renews on its own)
+  Redirect               http://... -> 308 -> https://...
+  Headers                Strict-Transport-Security, X-Content-Type-Options nosniff, X-Frame-Options DENY
+  Exposure               from the internet ports 3100, 3200, 3300, 9090, 9108 and 22 are closed; only 80 and 443 are open
+  API                    not routed through the site (GET /api/v1/claims on the public address -> 404); the API sits on the private network
+  Model                  all 20 claims triaged on bedrock:amazon.nova-pro-v1:0 through the API: 20 ok, 14,603 tokens, audit chain intact (45 records)
+  Keys                   9 keys: lead, alice and bob (people), agent keys for alice, bob, carol, david and eve, and one read-only Prometheus observer key
+  Observability          Prometheus targets agent, api and prometheus all up; Grafana healthy (11.6.0); both reachable only through a Session Manager port forward, never from the internet
+  Capacity               3.9 GB memory, about 3 GB available with everything running; disk 21% used
+  Decisions recorded     0 (the client starts with a clean set)
+
+Not checked
+  A browser sign-in with the lead key on the public site (a key must not be typed into a page by the assistant): the operator or client should confirm it.
+  Backup and restore, and code rollback, on this server.
+  Load or long-run behaviour.
+
+Cost while it runs: the t2.medium, the 30 GB disk and the Elastic IP are billed hourly. Bedrock is billed per token only when the agent runs on the server; the client using the console triggers no model calls.
